@@ -5,6 +5,7 @@ import '../theme/app_theme.dart';
 import '../data/mock_meals.dart';
 import '../models/meal.dart';
 import '../services/favourites_store.dart';
+import '../services/menu_repository.dart';
 import '../widgets/meal_card.dart';
 
 class MenusScreen extends StatefulWidget {
@@ -30,7 +31,6 @@ class _MenusScreenState extends State<MenusScreen>
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
@@ -73,7 +73,7 @@ class _MenusScreenState extends State<MenusScreen>
   }
 }
 
-class _LocationMenu extends StatelessWidget {
+class _LocationMenu extends StatefulWidget {
   const _LocationMenu({
     required this.location,
     required this.date,
@@ -92,129 +92,228 @@ class _LocationMenu extends StatelessWidget {
   final ValueChanged<String> onSlot;
   final VoidCallback onClearQuery;
 
+  @override
+  State<_LocationMenu> createState() => _LocationMenuState();
+}
+
+class _LocationMenuState extends State<_LocationMenu> {
   static const _order = [
-    'Çorba', 'Kahvaltı', 'Ana Yemek', 'Pide', 'Makarna', 'Burger', 'Dürüm',
-    'Tavuk', 'Et', 'Atıştırmalık', 'Tost', 'Yan Yemek', 'Salata', 'Tatlı', 'İçecek',
+    'Çorba',
+    'Kahvaltı',
+    'Ana Yemek',
+    'Pide',
+    'Makarna',
+    'Burger',
+    'Dürüm',
+    'Tavuk',
+    'Et',
+    'Atıştırmalık',
+    'Tost',
+    'Yan Yemek',
+    'Salata',
+    'Tatlı',
+    'İçecek',
   ];
+
+  // Kept in state so filter or favourite changes do not resubscribe.
+  late Stream<List<Meal>> _meals = _watch();
+
+  Stream<List<Meal>> _watch() =>
+      menuRepository.watch(widget.location, widget.date.weekday);
+
+  @override
+  void didUpdateWidget(covariant _LocationMenu old) {
+    super.didUpdateWidget(old);
+    if (old.location != widget.location ||
+        old.date.weekday != widget.date.weekday) {
+      _meals = _watch();
+    }
+  }
+
+  void _retry() => setState(() => _meals = _watch());
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final store = FavouritesStore.instance;
+    final location = widget.location;
+    final query = widget.query;
+    final slot = widget.slot;
     final q = query.trim().toLowerCase();
-    final meals = mockMeals
-        .where((m) => m.location == location && m.servedOn(date))
-        .where((m) => q.isEmpty || m.name.toLowerCase().contains(q))
-        .where((m) => slot == 'Tümü' || m.slot == null || m.slot == slot)
-        .toList();
 
-    final categories = <String>[];
-    for (final m in meals) {
-      if (!categories.contains(m.category)) categories.add(m.category);
-    }
-    categories.sort((a, b) {
-      final ia = _order.indexOf(a), ib = _order.indexOf(b);
-      return (ia < 0 ? 99 : ia).compareTo(ib < 0 ? 99 : ib);
-    });
+    return StreamBuilder<List<Meal>>(
+      stream: _meals,
+      builder: (context, snap) {
+        final loading = !snap.hasData && !snap.hasError;
+        final meals = (snap.data ?? const <Meal>[])
+            .where((m) => q.isEmpty || m.name.toLowerCase().contains(q))
+            .where((m) => slot == 'Tümü' || m.slot == null || m.slot == slot)
+            .toList();
 
-    return ListenableBuilder(
-      listenable: store,
-      builder: (context, _) => ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        children: [
-          _DateStrip(date: date, onDate: onDate),
-          const SizedBox(height: 10),
-          Row(
+        final categories = <String>[];
+        for (final m in meals) {
+          if (!categories.contains(m.category)) categories.add(m.category);
+        }
+        categories.sort((a, b) {
+          final ia = _order.indexOf(a), ib = _order.indexOf(b);
+          return (ia < 0 ? 99 : ia).compareTo(ib < 0 ? 99 : ib);
+        });
+
+        return ListenableBuilder(
+          listenable: store,
+          builder: (context, _) => ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             children: [
-              Icon(Icons.schedule, size: 14, color: cs.onSurfaceVariant),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(serviceHours[location]!,
-                    style: theme.textTheme.bodySmall),
-              ),
-              Text('${meals.length} ürün',
-                  style: theme.textTheme.labelSmall
-                      ?.copyWith(color: cs.onSurfaceVariant)),
-            ],
-          ),
-          if (location == DiningLocation.yemekhane) ...[
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                for (final v in ['Tümü', 'Öğle', 'Akşam'])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(v),
-                      selected: slot == v,
-                      visualDensity: VisualDensity.compact,
-                      onSelected: (_) => onSlot(v),
+              _DateStrip(date: widget.date, onDate: widget.onDate),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Icon(Icons.schedule, size: 14, color: cs.onSurfaceVariant),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      serviceHours[location]!,
+                      style: theme.textTheme.bodySmall,
                     ),
                   ),
-              ],
-            ),
-          ],
-          if (q.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: InputChip(
-                  label: Text('Arama: $query'),
-                  onDeleted: onClearQuery,
-                ),
-              ),
-            ),
-          const SizedBox(height: 4),
-          if (meals.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 48),
-              child: Column(
-                children: [
-                  Icon(Icons.no_meals, size: 48, color: cs.outline),
-                  const SizedBox(height: 8),
-                  Text('Yemek bulunamadı', style: theme.textTheme.titleMedium),
-                  Text('Başka bir gün seç veya aramayı temizle.',
-                      style: theme.textTheme.bodySmall),
+                  if (snap.hasData)
+                    Text(
+                      '${meals.length} ürün',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
                 ],
               ),
-            ),
-          for (final cat in categories) ...[
-            Padding(
-              padding: const EdgeInsets.only(top: 14, bottom: 4, left: 2),
-              child: Text(cat.toUpperCase(),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                      letterSpacing: 1.2,
-                      fontWeight: FontWeight.w700,
-                      color: cs.onSurfaceVariant)),
-            ),
-            for (final meal in meals.where((m) => m.category == cat))
-              MealCard(
-                meal: meal,
-                isFavourite: store.isMealFavourite(meal),
-                onToggleFavourite: () {
-                  final added = store.toggleMeal(meal);
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(SnackBar(
-                      behavior: SnackBarBehavior.floating,
-                      content: Text(added
-                          ? '${meal.name} favorilere eklendi'
-                          : '${meal.name} favorilerden çıkarıldı'),
-                      duration: const Duration(seconds: 2),
-                    ));
-                },
+              if (location == DiningLocation.yemekhane) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    for (final v in ['Tümü', 'Öğle', 'Akşam'])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          label: Text(v),
+                          selected: slot == v,
+                          visualDensity: VisualDensity.compact,
+                          onSelected: (_) => widget.onSlot(v),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+              if (q.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: InputChip(
+                      label: Text('Arama: $query'),
+                      onDeleted: widget.onClearQuery,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 4),
+              if (loading)
+                const Padding(
+                  padding: EdgeInsets.only(top: 48),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (snap.hasError)
+                Padding(
+                  padding: const EdgeInsets.only(top: 48),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.cloud_off_rounded,
+                        size: 48,
+                        color: cs.outline,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Menü yüklenemedi',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      Text(
+                        'Bağlantını kontrol edip tekrar dene.',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        onPressed: _retry,
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('Tekrar dene'),
+                      ),
+                    ],
+                  ),
+                )
+              else if (meals.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 48),
+                  child: Column(
+                    children: [
+                      Icon(Icons.no_meals, size: 48, color: cs.outline),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Yemek bulunamadı',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      Text(
+                        'Başka bir gün seç veya aramayı temizle.',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              if (!snap.hasError)
+                for (final cat in categories) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 14, bottom: 4, left: 2),
+                    child: Text(
+                      cat.toUpperCase(),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        letterSpacing: 1.2,
+                        fontWeight: FontWeight.w700,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  for (final meal in meals.where((m) => m.category == cat))
+                    MealCard(
+                      meal: meal,
+                      isFavourite: store.isMealFavourite(meal),
+                      onToggleFavourite: () {
+                        final added = store.toggleMeal(meal);
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            SnackBar(
+                              behavior: SnackBarBehavior.floating,
+                              content: Text(
+                                added
+                                    ? '${meal.name} favorilere eklendi'
+                                    : '${meal.name} favorilerden çıkarıldı',
+                              ),
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                      },
+                    ),
+                ],
+              const SizedBox(height: 16),
+              Center(
+                child: Text(
+                  'Son güncelleme (admin) · 08:10',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
               ),
-          ],
-          const SizedBox(height: 16),
-          Center(
-            child: Text('Son güncelleme (admin) · 08:10',
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: cs.onSurfaceVariant)),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
