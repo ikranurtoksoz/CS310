@@ -66,7 +66,8 @@ class Meal {
   bool servedOn(DateTime d) => weekdays == null || weekdays!.contains(d.weekday);
 
   /// Serialises the meal for Firestore. The id is not included because it
-  /// is used as the document id.
+  /// is used as the document id. A null [weekdays] ("every day") is written
+  /// as all seven days so that `arrayContains` queries still match.
   Map<String, dynamic> toMap() => {
         'name': name,
         'category': category,
@@ -76,7 +77,7 @@ class Meal {
         'slot': slot,
         'description': description,
         'servedToday': servedToday,
-        'weekdays': weekdays,
+        'weekdays': weekdays ?? const [1, 2, 3, 4, 5, 6, 7],
         'imageUrl': imageUrl,
       };
 }
