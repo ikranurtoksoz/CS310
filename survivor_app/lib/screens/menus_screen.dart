@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-import '../data/mock_meals.dart';
+import '../data/mock_meals.dart' show serviceHours;
 import '../models/meal.dart';
 import '../services/favourites_store.dart';
 import '../services/menu_repository.dart';
@@ -466,8 +466,24 @@ class _MealSearchDelegate extends SearchDelegate<String?> {
 
   Widget _list(BuildContext context) {
     final q = query.toLowerCase();
-    final matches =
-        mockMeals.where((m) => m.name.toLowerCase().contains(q)).toList();
+    return StreamBuilder<List<Meal>>(
+      stream: menuRepository.watchAll(),
+      builder: (context, snap) {
+        if (snap.hasError) {
+          return const Center(child: Text('Yemekler yüklenemedi'));
+        }
+        if (!snap.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final matches = snap.data!
+            .where((m) => m.name.toLowerCase().contains(q))
+            .toList();
+        return _results(context, matches);
+      },
+    );
+  }
+
+  Widget _results(BuildContext context, List<Meal> matches) {
     return ListView(
       children: [
         for (final m in matches)

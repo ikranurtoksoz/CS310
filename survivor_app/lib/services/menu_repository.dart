@@ -7,6 +7,9 @@ import '../models/meal.dart';
 abstract class MenuRepository {
   /// Meals served at [location] on ISO [weekday] (1 = Monday … 7 = Sunday).
   Stream<List<Meal>> watch(DiningLocation location, int weekday);
+
+  /// Every meal at every location, e.g. for search.
+  Stream<List<Meal>> watchAll();
 }
 
 /// In-memory repository backed by [mockMeals].
@@ -23,6 +26,9 @@ class MockMenuRepository implements MenuRepository {
             (m.weekdays == null || m.weekdays!.contains(weekday)))
         .toList());
   }
+
+  @override
+  Stream<List<Meal>> watchAll() => Stream.value(List.of(_meals));
 }
 
 /// Repository reading the Firestore `meals` collection.
@@ -47,6 +53,14 @@ class FirestoreMenuRepository implements MenuRepository {
         .map((snap) => [
               for (final doc in snap.docs) Meal.fromMap(doc.data(), id: doc.id),
             ]);
+  }
+
+  @override
+  Stream<List<Meal>> watchAll() {
+    final db = firestore ?? FirebaseFirestore.instance;
+    return db.collection(collection).snapshots().map((snap) => [
+          for (final doc in snap.docs) Meal.fromMap(doc.data(), id: doc.id),
+        ]);
   }
 }
 
