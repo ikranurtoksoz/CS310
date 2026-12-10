@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../providers/user_provider.dart';
 import '../theme/app_theme.dart';
 import 'favourites_screen.dart';
 import 'home_screen.dart';
@@ -23,9 +25,6 @@ class _MainShellState extends State<MainShell> {
 
   late int _index = widget.initialIndex;
 
-  // Demo role until real authentication decides who is an admin.
-  bool _isAdmin = true;
-
   void _select(int i) => setState(() => _index = i);
 
   @override
@@ -36,17 +35,14 @@ class _MainShellState extends State<MainShell> {
           index: _index,
           children: [
             HomeScreen(
-              userName: _isAdmin ? 'Esra' : 'Tülin',
+              userName: context.watch<UserProvider>().profile?.firstName ?? '',
               onSeeAllDepartures: () => _select(_transportIndex),
               onSeeFullMenus: () => _select(_menusIndex),
             ),
             const TransportScreen(),
             const MenusScreen(),
             const FavouritesScreen(),
-            ProfileScreen(
-              isAdmin: _isAdmin,
-              onToggleRole: () => setState(() => _isAdmin = !_isAdmin),
-            ),
+            const ProfileScreen(),
           ],
         ),
       ),
