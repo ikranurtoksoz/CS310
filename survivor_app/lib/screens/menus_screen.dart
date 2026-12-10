@@ -4,6 +4,7 @@ import '../theme/app_theme.dart';
 
 import '../data/mock_meals.dart' show serviceHours;
 import '../models/meal.dart';
+import '../services/connectivity_service.dart';
 import '../services/favourites_store.dart';
 import '../services/menu_repository.dart';
 import '../widgets/meal_card.dart';
@@ -22,6 +23,8 @@ class _MenusScreenState extends State<MenusScreen>
   DateTime _date = DateUtils.dateOnly(DateTime.now());
   String _slot = 'Tümü';
   String _query = '';
+  final Stream<bool> _online =
+      ConnectivityService.instance.onlineChanges.distinct();
 
   @override
   void initState() {
@@ -45,6 +48,15 @@ class _MenusScreenState extends State<MenusScreen>
           decoration: const BoxDecoration(gradient: AppTheme.headerGradient),
         ),
         actions: [
+          StreamBuilder<bool>(
+            stream: _online,
+            initialData: true,
+            builder: (context, snap) =>
+                // Errors (e.g. plugin unavailable) are treated as online.
+                snap.hasError || snap.data != false
+                    ? const SizedBox.shrink()
+                    : const _OfflineChip(),
+          ),
           IconButton(
             icon: const Icon(Icons.search),
             tooltip: 'Yemek ara',
@@ -73,6 +85,34 @@ class _MenusScreenState extends State<MenusScreen>
               onDate: (d) => setState(() => _date = d),
               onSlot: (v) => setState(() => _slot = v),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OfflineChip extends StatelessWidget {
+  const _OfflineChip();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(left: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.cloud_off_rounded, size: 14, color: Colors.white),
+          SizedBox(width: 4),
+          Text('Çevrimdışı',
+              style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600)),
         ],
       ),
     );
