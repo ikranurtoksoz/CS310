@@ -24,6 +24,12 @@ class _MenusScreenState extends State<MenusScreen>
   String _query = '';
 
   @override
+  void initState() {
+    super.initState();
+    FavouritesStore.instance.ensureLoaded();
+  }
+
+  @override
   void dispose() {
     _tabs.dispose();
     super.dispose();

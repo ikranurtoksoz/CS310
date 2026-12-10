@@ -14,6 +14,8 @@ class FavouritesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = FavouritesStore.instance;
+    // Loads saved meals once; the ListenableBuilder rebuilds when done.
+    store.ensureLoaded();
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(title: const Text('Favoriler')),
