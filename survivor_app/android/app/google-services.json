@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1071562516973",
+    "project_id": "survivor-cs310-group12",
+    "storage_bucket": "survivor-cs310-group12.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1071562516973:android:e4f29bbd76fd94b7b21fe4",
+        "android_client_info": {
+          "package_name": "com.example.survivor_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB29vBOuVS7dcsKyXjfCGFO6jfZC2ohNUs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
