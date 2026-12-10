@@ -134,4 +134,21 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('Starring a dining place on Home adds it to Favourites', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    final star = find.byIcon(Icons.star_border).first;
+    await tester.ensureVisible(star);
+    await tester.pumpAndSettle();
+    await tester.tap(star);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Favoriler'));
+    await tester.pumpAndSettle();
+    expect(find.text('Yemek yeri'), findsOneWidget);
+  });
 }

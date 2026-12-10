@@ -5,11 +5,13 @@ import 'package:provider/provider.dart';
 
 import '../data/mock_meals.dart';
 import '../data/mock_transport_data.dart';
+import '../models/favourite_item.dart';
 import '../models/meal.dart';
 import '../models/route.dart';
 import '../providers/admin_provider.dart';
 import '../providers/user_provider.dart';
 import '../services/favorite_service.dart';
+import '../services/favourites_store.dart';
 import '../theme/app_theme.dart';
 import '../utils/departures.dart';
 import '../widgets/app_widgets.dart';
@@ -37,7 +39,7 @@ class _HomeScreenState extends State<HomeScreen> {
   static const _campus = 'Sabanci University';
   static const _km18Key = 'Bus|KM18';
 
-  final Set<DiningLocation> _starred = {};
+  final _favourites = FavouritesStore.instance;
   bool _reminderOn = false;
   DateTime _now = DateTime.now();
   Timer? _ticker;
@@ -47,6 +49,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     // Rebuild when a route is starred or unstarred on another tab.
     FavoriteService.favorites.addListener(_onFavouritesChanged);
+    _favourites.addListener(_onFavouritesChanged);
     // Refresh the countdowns every 20 s so the minute display never lags.
     _ticker = Timer.periodic(const Duration(seconds: 20), (_) {
       if (mounted) setState(() => _now = DateTime.now());
@@ -56,6 +59,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     FavoriteService.favorites.removeListener(_onFavouritesChanged);
+    _favourites.removeListener(_onFavouritesChanged);
     _ticker?.cancel();
     super.dispose();
   }
@@ -134,6 +138,32 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _snack(String msg) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+
+  static String _locationId(DiningLocation loc) => 'location:${loc.name}';
+
+  /// Adds or removes a dining location in the shared Favourites list.
+  void _toggleLocation(DiningLocation loc) {
+    final id = _locationId(loc);
+    final saved = _favourites.contains(id);
+    if (saved) {
+      _favourites.remove(id);
+    } else {
+      _favourites.add(
+        FavouriteItem(
+          id: id,
+          // The Favourites screen lists dining items under the meal kind.
+          kind: FavouriteKind.meal,
+          title: loc.label,
+          subtitle: 'Yemek yeri',
+        ),
+      );
+    }
+    _snack(
+      saved
+          ? '${loc.label} favorilerden çıkarıldı'
+          : '${loc.label} favorilere eklendi',
+    );
+  }
 
   void _openRoute(TransportRoute r) =>
       Navigator.of(context)
@@ -318,13 +348,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   InkWell(
-                    onTap: () => setState(() {
-                      if (!_starred.add(e.key)) _starred.remove(e.key);
-                    }),
+                    onTap: () => _toggleLocation(e.key),
                     child: Icon(
-                      _starred.contains(e.key) ? Icons.star : Icons.star_border,
+                      _favourites.contains(_locationId(e.key))
+                          ? Icons.star
+                          : Icons.star_border,
                       size: 20,
-                      color: _starred.contains(e.key)
+                      color: _favourites.contains(_locationId(e.key))
                           ? AppTheme.accentStrong
                           : AppTheme.textSecondary,
                     ),
