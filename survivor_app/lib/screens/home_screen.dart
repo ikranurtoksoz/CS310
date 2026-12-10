@@ -1,11 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../data/mock_meals.dart';
 import '../data/mock_transport_data.dart';
 import '../models/meal.dart';
 import '../models/route.dart';
+import '../providers/admin_provider.dart';
+import '../providers/user_provider.dart';
 import '../services/favorite_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/departures.dart';
@@ -13,7 +16,7 @@ import '../widgets/app_widgets.dart';
 import 'route_detail_screen.dart';
 
 /// Landing tab: next departures for the favourite route and KM18, plus
-/// today's menus. Data comes from the shared mock data until Firestore.
+/// today's menus: shared mock data plus the records added by admins.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
@@ -32,7 +35,6 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   static const _campus = 'Sabanci University';
-  static const _defaultFavouriteKey = 'Shuttle|Campus Shuttle';
   static const _km18Key = 'Bus|KM18';
 
   final Set<DiningLocation> _starred = {};
@@ -43,6 +45,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    // Rebuild when a route is starred or unstarred on another tab.
+    FavoriteService.favorites.addListener(_onFavouritesChanged);
     // Refresh the countdowns every 20 s so the minute display never lags.
     _ticker = Timer.periodic(const Duration(seconds: 20), (_) {
       if (mounted) setState(() => _now = DateTime.now());
@@ -51,6 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    FavoriteService.favorites.removeListener(_onFavouritesChanged);
     _ticker?.cancel();
     super.dispose();
   }
@@ -70,13 +75,35 @@ class _HomeScreenState extends State<HomeScreen> {
     return null;
   }
 
-  /// First route the user starred in Transport, else the campus shuttle.
-  TransportRoute? get _favouriteRoute {
+  /// First route the user starred in Transport, else the route towards the
+  /// default destination saved in Profile.
+  TransportRoute? _favouriteRoute(String destination) {
     for (final key in FavoriteService.favorites.value) {
       final r = _fromCampus(key);
       if (r != null) return r;
     }
-    return _fromCampus(_defaultFavouriteKey);
+    for (final r in mockTransportRoutes) {
+      if (r.origin == _campus &&
+          r.destination == destination &&
+          r.dayType == _dayType) {
+        return r;
+      }
+    }
+    return null;
+  }
+
+  /// The route's departure times, including ones added by an admin.
+  List<String> _times(TransportRoute route, AdminProvider admin) => {
+    ...route.departureTimes,
+    for (final e in admin.timetable)
+      if (e.routeName == route.name &&
+          e.origin == route.origin &&
+          e.dayType == route.dayType)
+        e.time,
+  }.toList();
+
+  void _onFavouritesChanged() {
+    if (mounted) setState(() {});
   }
 
   String _nextLine(List<String> times) {
@@ -99,6 +126,11 @@ class _HomeScreenState extends State<HomeScreen> {
     if (h < 18) return 'Good afternoon';
     return 'Good evening';
   }
+
+  String _stamp(DateTime d) =>
+      '${d.day}.${d.month}.${d.year} '
+      '${d.hour.toString().padLeft(2, '0')}:'
+      '${d.minute.toString().padLeft(2, '0')}';
 
   void _snack(String msg) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
@@ -128,10 +160,19 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final fav = _favouriteRoute;
+    final admin = context.watch<AdminProvider>();
+    final destination = context.select<UserProvider, String?>(
+      (u) => u.profile?.defaultDestination,
+    );
+    final fav = _favouriteRoute(destination ?? 'Kadikoy');
     final km18 = _fromCampus(_km18Key);
 
-    final todays = mockMeals.where((m) => m.servedOn(_now)).toList();
+    final todays = [
+      // Admin entries first so a new dish is visible in the summary.
+      for (final e in admin.menus)
+        if (e.isOn(_now)) e.toMeal(),
+      ...mockMeals.where((m) => m.servedOn(_now)),
+    ];
     final byLocation = {
       for (final loc in DiningLocation.values)
         loc: todays.where((m) => m.location == loc).toList(),
@@ -150,7 +191,23 @@ class _HomeScreenState extends State<HomeScreen> {
             '$_greeting, ${widget.userName}',
             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
           ),
+          if (admin.entries.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Last updated: ${_stamp(admin.entries.first.updatedAt)}',
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppTheme.textSecondary,
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
+          if (admin.loading) const LinearProgressIndicator(),
+          if (admin.error != null)
+            InfoCard(
+              onTap: admin.load,
+              child: Text('${admin.error}. Tap to retry.'),
+            ),
           if (fav != null)
             InfoCard(
               onTap: () => _openRoute(fav),
@@ -172,7 +229,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         onTap: () {
                           setState(() => _reminderOn = !_reminderOn);
                           final next = nextDepartures(
-                            fav.departureTimes,
+                            _times(fav, admin),
                             _now,
                             count: 1,
                           );
@@ -203,7 +260,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  _countdown(fav.departureTimes),
+                  _countdown(_times(fav, admin)),
                 ],
               ),
             ),
@@ -221,7 +278,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  _countdown(km18.departureTimes),
+                  _countdown(_times(km18, admin)),
                 ],
               ),
             ),

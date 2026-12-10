@@ -8,7 +8,9 @@ import 'screens/login_screen.dart';
 import 'screens/signup_screen.dart';
 import 'screens/forgot_password_screen.dart';
 import 'screens/main_shell.dart';
+import 'providers/admin_provider.dart';
 import 'providers/user_provider.dart';
+import 'services/admin_repository.dart';
 import 'services/user_repository.dart';
 
 void main() {
@@ -25,6 +27,9 @@ class SurvivorApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(
           create: (_) => UserProvider(LocalUserRepository()),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => AdminProvider(LocalAdminRepository()),
         ),
       ],
       child: MaterialApp(

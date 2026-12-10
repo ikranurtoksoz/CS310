@@ -2,13 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:survivor_app/providers/admin_provider.dart';
 import 'package:survivor_app/providers/user_provider.dart';
+import 'package:survivor_app/services/admin_repository.dart';
 import 'package:survivor_app/screens/main_shell.dart';
 import 'package:survivor_app/services/user_repository.dart';
 import 'package:survivor_app/theme/app_theme.dart';
 
-Widget _app() => ChangeNotifierProvider(
-  create: (_) => UserProvider(LocalUserRepository()),
+Widget _app() => MultiProvider(
+  providers: [
+    ChangeNotifierProvider(create: (_) => UserProvider(LocalUserRepository())),
+    ChangeNotifierProvider(
+      create: (_) => AdminProvider(LocalAdminRepository()),
+    ),
+  ],
   child: MaterialApp(
     theme: AppTheme.lightTheme,
     routes: {'/welcome': (_) => const Scaffold(body: Text('Welcome page'))},
@@ -106,7 +113,7 @@ void main() {
 
     await tester.tap(find.text('Category'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Soup').last);
+    await tester.tap(find.text('Çorba').last);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Save').first);
@@ -118,5 +125,13 @@ void main() {
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     expect(find.text('Role: admin'), findsOneWidget);
+
+    // The new dish is shown on Home without a manual refresh.
+    await tester.tap(find.text('Ana Sayfa'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Mercimek', skipOffstage: false),
+      findsOneWidget,
+    );
   });
 }

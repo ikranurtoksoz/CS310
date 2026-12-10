@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../data/mock_transport_data.dart';
+import '../models/admin_entry.dart';
+import '../models/meal.dart';
+import '../providers/admin_provider.dart';
+import '../providers/user_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_widgets.dart';
 
 /// "Admin: update data" form (wireframe 10) with Menu item / Timetable entry
 /// tabs and a "Saved" panel that appears over the same form.
-///
-/// The Timetable entry fields are not specified in the Step 2.1 report; the
-/// fields below are a proposal to confirm in design review.
+/// Entries are created, edited and deleted through [AdminProvider].
 class AdminUpdateScreen extends StatefulWidget {
   const AdminUpdateScreen({super.key});
 
@@ -17,10 +21,29 @@ class AdminUpdateScreen extends StatefulWidget {
 
 class _AdminUpdateScreenState extends State<AdminUpdateScreen> {
   int _tab = 0;
-  int _formGeneration = 0; // bumped to clear the forms ("Add another")
+  int _formGeneration = 0; // bumped to clear or refill the forms
+  AdminEntry? _editing;
 
-  /// Confirmation dialog shown after a valid submission.
-  Future<void> _onSaved(String message) async {
+  void _snack(String msg) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+
+  void _resetForm([AdminEntry? editing]) => setState(() {
+    _editing = editing;
+    if (editing != null) _tab = editing is MenuEntry ? 0 : 1;
+    _formGeneration++;
+  });
+
+  /// Writes the entry, then shows the confirmation dialog.
+  Future<void> _submit(AdminEntry entry, String message) async {
+    final ok = await context.read<AdminProvider>().save(
+      entry,
+      context.read<UserProvider>().profile,
+    );
+    if (!mounted) return;
+    if (!ok) {
+      _snack('Could not save, try again');
+      return;
+    }
     final done = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -43,18 +66,48 @@ class _AdminUpdateScreenState extends State<AdminUpdateScreen> {
     if (done == true) {
       Navigator.of(context).pop();
     } else {
-      setState(() => _formGeneration++);
+      _resetForm();
     }
+  }
+
+  Future<void> _delete(AdminEntry entry) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete entry?'),
+        content: Text(entry.title),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final ok = await context.read<AdminProvider>().delete(
+      entry.id,
+      context.read<UserProvider>().profile,
+    );
+    if (!mounted) return;
+    if (ok && _editing?.id == entry.id) _resetForm();
+    _snack(ok ? 'Entry deleted' : 'Could not delete, try again');
   }
 
   @override
   Widget build(BuildContext context) {
+    final user = context.watch<UserProvider>();
+    final editing = _editing;
+
     return Scaffold(
       appBar: AppBar(title: const Text('Admin: update data')),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
+      body: !user.isAdmin
+          ? const Center(child: Text('Only admins can update data'))
+          : SafeArea(
               child: ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
@@ -68,20 +121,92 @@ class _AdminUpdateScreenState extends State<AdminUpdateScreen> {
                     children: [
                       _MenuItemForm(
                         key: ValueKey('menu$_formGeneration'),
-                        onSaved: _onSaved,
+                        initial: editing is MenuEntry ? editing : null,
+                        editor: user.profile!.email,
+                        onSubmit: _submit,
                       ),
                       _TimetableForm(
                         key: ValueKey('time$_formGeneration'),
-                        onSaved: _onSaved,
+                        initial: editing is TimetableEntry ? editing : null,
+                        editor: user.profile!.email,
+                        onSubmit: _submit,
                       ),
                     ],
                   ),
+                  if (editing != null)
+                    TextButton(
+                      onPressed: () => _resetForm(),
+                      child: const Text('Cancel editing'),
+                    ),
+                  const SizedBox(height: 24),
+                  const Text(
+                    'Recent edits',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 12),
+                  _RecentEdits(onEdit: _resetForm, onDelete: _delete),
                 ],
               ),
             ),
-          ],
-        ),
-      ),
+    );
+  }
+}
+
+class _RecentEdits extends StatelessWidget {
+  const _RecentEdits({required this.onEdit, required this.onDelete});
+
+  final ValueChanged<AdminEntry> onEdit;
+  final ValueChanged<AdminEntry> onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final admin = context.watch<AdminProvider>();
+    if (admin.loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (admin.error != null) {
+      return Column(
+        children: [
+          Text(admin.error!),
+          TextButton(onPressed: admin.load, child: const Text('Retry')),
+        ],
+      );
+    }
+    if (admin.entries.isEmpty) return const Text('No edits yet');
+    return Column(
+      children: [
+        for (final e in admin.entries)
+          InfoCard(
+            onTap: () => onEdit(e),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        e.title,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      Text(
+                        e.subtitle,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Delete',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: () => onDelete(e),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
@@ -173,25 +298,66 @@ const _months = [
 
 Widget _gap() => const SizedBox(height: 12);
 
+typedef _Submit = void Function(AdminEntry entry, String message);
+
+String _newId() => DateTime.now().microsecondsSinceEpoch.toString();
+
+String _fmtDate(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
+
 class _MenuItemForm extends StatefulWidget {
-  const _MenuItemForm({super.key, required this.onSaved});
-  final ValueChanged<String> onSaved;
+  const _MenuItemForm({
+    super.key,
+    required this.initial,
+    required this.editor,
+    required this.onSubmit,
+  });
+
+  final MenuEntry? initial;
+  final String editor;
+  final _Submit onSubmit;
 
   @override
   State<_MenuItemForm> createState() => _MenuItemFormState();
 }
 
 class _MenuItemFormState extends State<_MenuItemForm> {
-  static const _locations = ['Yemekhane', 'Küçükev', 'Piazza'];
-  static const _categories = ['Soup', 'Main', 'Side', 'Dessert', 'Drink'];
+  static const _categories = [
+    'Çorba',
+    'Ana Yemek',
+    'Yan Yemek',
+    'Tatlı',
+    'Salata',
+    'Kahvaltı',
+    'Makarna',
+    'Pide',
+    'Tavuk',
+    'Et',
+    'Burger',
+    'Dürüm',
+    'Tost',
+    'Atıştırmalık',
+  ];
 
   final _formKey = GlobalKey<FormState>();
   final _dateCtrl = TextEditingController();
   final _dish = TextEditingController();
   final _price = TextEditingController();
-  String? _location;
+  DiningLocation? _location;
   String? _category;
   DateTime? _date;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.initial;
+    if (e == null) return;
+    _location = e.location;
+    _category = _categories.contains(e.category) ? e.category : null;
+    _date = e.date;
+    _dateCtrl.text = _fmtDate(e.date);
+    _dish.text = e.name;
+    _price.text = _fmtPrice(e.priceTl);
+  }
 
   @override
   void dispose() {
@@ -203,24 +369,38 @@ class _MenuItemFormState extends State<_MenuItemForm> {
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
+    final earliest = now.subtract(const Duration(days: 30));
+    final current = _date ?? now;
     final d = await showDatePicker(
       context: context,
-      initialDate: _date ?? now,
-      firstDate: now.subtract(const Duration(days: 30)),
+      initialDate: current,
+      // An old entry being edited must still be inside the picker's range.
+      firstDate: current.isBefore(earliest) ? current : earliest,
       lastDate: now.add(const Duration(days: 365)),
     );
     if (d != null) {
       _date = d;
-      _dateCtrl.text = '${d.day} ${_months[d.month - 1]} ${d.year}';
+      _dateCtrl.text = _fmtDate(d);
     }
   }
 
   void _save() {
     if (!_formKey.currentState!.validate()) return;
-    final price = double.parse(_price.text.trim().replaceAll(',', '.'));
-    widget.onSaved(
-      '${_dish.text.trim()} (${_fmtPrice(price)} TL) was added to '
-      '$_location for ${_date!.day} ${_months[_date!.month - 1]}.',
+    final entry = MenuEntry(
+      id: widget.initial?.id ?? _newId(),
+      location: _location!,
+      date: _date!,
+      category: _category!,
+      name: _dish.text.trim(),
+      priceTl: double.parse(_price.text.trim().replaceAll(',', '.')),
+      updatedAt: DateTime.now(),
+      updatedBy: widget.editor,
+    );
+    final verb = widget.initial == null ? 'added to' : 'updated at';
+    widget.onSubmit(
+      entry,
+      '${entry.name} (${_fmtPrice(entry.priceTl)} TL) was $verb '
+      '${entry.location.label} for ${_date!.day} ${_months[_date!.month - 1]}.',
     );
   }
 
@@ -230,13 +410,13 @@ class _MenuItemFormState extends State<_MenuItemForm> {
       key: _formKey,
       child: Column(
         children: [
-          DropdownButtonFormField<String>(
+          DropdownButtonFormField<DiningLocation>(
             initialValue: _location,
             isExpanded: true,
             decoration: _decoration('Location (Yemekhane / Küçükev / Piazza)'),
             items: [
-              for (final l in _locations)
-                DropdownMenuItem(value: l, child: Text(l)),
+              for (final l in DiningLocation.values)
+                DropdownMenuItem(value: l, child: Text(l.label)),
             ],
             onChanged: (v) => _location = v,
             validator: (v) => v == null ? 'Required' : null,
@@ -262,7 +442,9 @@ class _MenuItemFormState extends State<_MenuItemForm> {
             decoration: _decoration('Price (TL)'),
             validator: (v) {
               final p = double.tryParse((v ?? '').trim().replaceAll(',', '.'));
-              if (p == null || p < 0) return 'Must be a non-negative number';
+              if (p == null || !p.isFinite || p < 0) {
+                return 'Must be a non-negative number';
+              }
               return null;
             },
           ),
@@ -291,29 +473,49 @@ class _MenuItemFormState extends State<_MenuItemForm> {
 }
 
 class _TimetableForm extends StatefulWidget {
-  const _TimetableForm({super.key, required this.onSaved});
-  final ValueChanged<String> onSaved;
+  const _TimetableForm({
+    super.key,
+    required this.initial,
+    required this.editor,
+    required this.onSubmit,
+  });
+
+  final TimetableEntry? initial;
+  final String editor;
+  final _Submit onSubmit;
 
   @override
   State<_TimetableForm> createState() => _TimetableFormState();
 }
 
 class _TimetableFormState extends State<_TimetableForm> {
-  static const _lines = ['Shuttle', 'KM18'];
-  static const _origins = ['Sabancı', 'Kadıköy'];
+  static const _campus = 'Sabanci University';
+  static const _directions = ['From Sabancı', 'To Sabancı'];
   static const _dayTypes = ['Weekday', 'Weekend'];
 
   final _formKey = GlobalKey<FormState>();
   final _timeCtrl = TextEditingController();
-  final _destination = TextEditingController();
-  String? _line;
-  String? _origin;
+  String? _route;
+  String? _direction;
   String? _dayType;
+
+  List<String> get _routeNames =>
+      {for (final r in mockTransportRoutes) r.name}.toList();
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.initial;
+    if (e == null) return;
+    _route = _routeNames.contains(e.routeName) ? e.routeName : null;
+    _direction = _directions[e.origin == _campus ? 0 : 1];
+    _dayType = e.dayType;
+    _timeCtrl.text = e.time;
+  }
 
   @override
   void dispose() {
     _timeCtrl.dispose();
-    _destination.dispose();
     super.dispose();
   }
 
@@ -331,14 +533,34 @@ class _TimetableFormState extends State<_TimetableForm> {
 
   void _save() {
     if (!_formKey.currentState!.validate()) return;
-    widget.onSaved(
-      '$_line $_origin → ${_destination.text.trim()} at '
-      '${_timeCtrl.text} ($_dayType) was added.',
+    final outbound = _direction == _directions.first;
+    // The route's outbound record tells us its type and far end.
+    final route = mockTransportRoutes.firstWhere(
+      (r) => r.name == _route && r.origin == _campus,
     );
+    final entry = TimetableEntry(
+      id: widget.initial?.id ?? _newId(),
+      routeName: route.name,
+      transportType: route.transportType,
+      origin: outbound ? _campus : route.destination,
+      destination: outbound ? route.destination : _campus,
+      dayType: _dayType!,
+      time: _timeCtrl.text,
+      updatedAt: DateTime.now(),
+      updatedBy: widget.editor,
+    );
+    final verb = widget.initial == null ? 'added' : 'updated';
+    widget.onSubmit(entry, '${entry.title} (${entry.subtitle}) was $verb.');
   }
 
-  Widget _dropdown(String hint, List<String> items, ValueChanged<String?> on) {
+  Widget _dropdown(
+    String hint,
+    List<String> items,
+    String? value,
+    ValueChanged<String?> on,
+  ) {
     return DropdownButtonFormField<String>(
+      initialValue: value,
       isExpanded: true,
       decoration: _decoration(hint),
       items: [
@@ -355,19 +577,19 @@ class _TimetableFormState extends State<_TimetableForm> {
       key: _formKey,
       child: Column(
         children: [
-          _dropdown('Line (Shuttle / KM18)', _lines, (v) => _line = v),
+          _dropdown('Route', _routeNames, _route, (v) => _route = v),
           _gap(),
-          _dropdown('Origin (Sabancı / Kadıköy)', _origins, (v) => _origin = v),
-          _gap(),
-          TextFormField(
-            controller: _destination,
-            decoration: _decoration('Destination'),
-            validator: _required,
+          _dropdown(
+            'Direction',
+            _directions,
+            _direction,
+            (v) => _direction = v,
           ),
           _gap(),
           _dropdown(
             'Day type (Weekday / Weekend)',
             _dayTypes,
+            _dayType,
             (v) => _dayType = v,
           ),
           _gap(),
