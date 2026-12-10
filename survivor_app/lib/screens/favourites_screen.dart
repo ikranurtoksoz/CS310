@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../models/favourite_item.dart';
+import '../models/meal.dart';
 import '../models/route.dart';
 import '../data/mock_transport_data.dart';
 import '../services/favorite_service.dart';
 import '../services/favourites_store.dart';
+import '../services/menu_repository.dart';
 import 'route_detail_screen.dart';
 import '../widgets/meal_card.dart';
 
@@ -19,33 +21,41 @@ class FavouritesScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(title: const Text('Favoriler')),
-      body: ListenableBuilder(
-        listenable: Listenable.merge([store, FavoriteService.favorites]),
-        builder: (context, _) {
-          final routeKeys = FavoriteService.favorites.value;
-          final byKey = <String, TransportRoute>{};
-          for (final r in mockTransportRoutes) {
-            if (routeKeys.contains(r.routeKey)) byKey.putIfAbsent(r.routeKey, () => r);
-          }
-          final routes = byKey.values.toList();
-          final meals = store.meals;
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            children: [
-              _SectionHeader('Rotalar', routes.length),
-              if (routes.isEmpty)
-                const _EmptyHint('Bir rotada kalbe dokunarak kaydet.'),
-              for (final r in routes) _RouteCard(route: r),
-              const SizedBox(height: 16),
-              _SectionHeader('Yemekler', meals.length),
-              if (meals.isEmpty)
-                const _EmptyHint('Menüler ekranında bir yemeği favorile.'),
-              for (final m in meals) _FavouriteCard(item: m),
-              const SizedBox(height: 24),
-              const _OfflineNote(),
-            ],
-          );
-        },
+      body: StreamBuilder<List<Meal>>(
+        stream: menuRepository.watchAll(),
+        builder: (context, menu) => ListenableBuilder(
+          listenable: Listenable.merge([store, FavoriteService.favorites]),
+          builder: (context, _) {
+            final mealsById = {
+              for (final m in menu.data ?? const <Meal>[])
+                FavouritesStore.mealId(m): m,
+            };
+            final routeKeys = FavoriteService.favorites.value;
+            final byKey = <String, TransportRoute>{};
+            for (final r in mockTransportRoutes) {
+              if (routeKeys.contains(r.routeKey)) byKey.putIfAbsent(r.routeKey, () => r);
+            }
+            final routes = byKey.values.toList();
+            final meals = store.meals;
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              children: [
+                _SectionHeader('Rotalar', routes.length),
+                if (routes.isEmpty)
+                  const _EmptyHint('Bir rotada kalbe dokunarak kaydet.'),
+                for (final r in routes) _RouteCard(route: r),
+                const SizedBox(height: 16),
+                _SectionHeader('Yemekler', meals.length),
+                if (meals.isEmpty)
+                  const _EmptyHint('Menüler ekranında bir yemeği favorile.'),
+                for (final m in meals)
+                  _FavouriteCard(item: m, meal: mealsById[m.id]),
+                const SizedBox(height: 24),
+                const _OfflineNote(),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -76,13 +86,22 @@ class _EmptyHint extends StatelessWidget {
 }
 
 class _FavouriteCard extends StatelessWidget {
-  const _FavouriteCard({required this.item});
+  const _FavouriteCard({required this.item, this.meal});
   final FavouriteItem item;
+
+  /// Current menu entry for this favourite, if it is still on the menu.
+  final Meal? meal;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final store = FavouritesStore.instance;
+    // Availability is computed for today; the saved text is only a fallback.
+    final servedToday = meal?.servedOn(DateTime.now());
+    final subtitle = servedToday == null
+        ? item.subtitle
+        : (servedToday ? 'Bugün var!' : 'Bugün yok');
+    final highlight = servedToday ?? item.highlight;
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 6),
       child: ListTile(
@@ -96,10 +115,10 @@ class _FavouriteCard extends StatelessWidget {
                 child: CategoryTile(category: item.category ?? 'Main', size: 48)),
         title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(
-          item.subtitle,
+          subtitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: item.highlight
+          style: highlight
               ? TextStyle(color: theme.colorScheme.primary)
               : null,
         ),
