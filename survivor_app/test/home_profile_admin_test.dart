@@ -1,19 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:survivor_app/providers/user_provider.dart';
 import 'package:survivor_app/screens/main_shell.dart';
+import 'package:survivor_app/services/user_repository.dart';
 import 'package:survivor_app/theme/app_theme.dart';
 
-Widget _app() => MaterialApp(
-  theme: AppTheme.lightTheme,
-  routes: {'/welcome': (_) => const Scaffold(body: Text('Welcome page'))},
-  home: const MainShell(),
+Widget _app() => ChangeNotifierProvider(
+  create: (_) => UserProvider(LocalUserRepository()),
+  child: MaterialApp(
+    theme: AppTheme.lightTheme,
+    routes: {'/welcome': (_) => const Scaffold(body: Text('Welcome page'))},
+    home: const MainShell(),
+  ),
 );
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   testWidgets('Home tab shows greeting, departures and today\'s menus', (
     tester,
   ) async {
     await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
 
     expect(find.text('Today at campus'), findsOneWidget);
     expect(find.text('KM18 · FROM SABANCI'), findsOneWidget);
@@ -25,6 +35,7 @@ void main() {
 
   testWidgets('Admin flow: validation errors on empty save', (tester) async {
     await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
@@ -41,6 +52,7 @@ void main() {
 
   testWidgets('Standard profile hides admin entries', (tester) async {
     await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
 
@@ -54,6 +66,7 @@ void main() {
 
   testWidgets('Log out returns to the welcome page', (tester) async {
     await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
 
@@ -66,6 +79,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Admin: update data'));
