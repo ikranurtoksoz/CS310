@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -14,16 +15,8 @@ import 'services/admin_repository.dart';
 import 'services/user_repository.dart';
 
 void main() {
-  runApp(const SurvivorApp());
-}
-
-class SurvivorApp extends StatelessWidget {
-  const SurvivorApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    // Providers sit above MaterialApp so pushed screens can read them.
-    return MultiProvider(
+  runApp(
+    MultiProvider(
       providers: [
         ChangeNotifierProvider(
           create: (_) => UserProvider(LocalUserRepository()),
@@ -32,31 +25,45 @@ class SurvivorApp extends StatelessWidget {
           create: (_) => AdminProvider(LocalAdminRepository()),
         ),
       ],
-      child: MaterialApp(
-        title: 'SUrvivor',
-        debugShowCheckedModeBanner: false,
+      child: const SurvivorApp(),
+    ),
+  );
+}
 
-        // Common application theme
-        theme: AppTheme.lightTheme,
+class SurvivorApp extends StatelessWidget {
+  const SurvivorApp({super.key});
 
-        // First screen
-        initialRoute: '/',
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'SUrvivor',
+      debugShowCheckedModeBanner: false,
 
-        // Application navigation routes
-        routes: {
-          '/': (context) => const SplashScreen(),
+      // Common application theme
+      theme: AppTheme.lightTheme,
 
-          '/welcome': (context) => const WelcomeScreen(),
+      // First screen
+      initialRoute: '/',
 
-          '/login': (context) => const LoginScreen(),
+      // Application navigation routes
+      routes: {
+        '/': (context) => const SplashScreen(),
 
-          '/signup': (context) => const SignUpScreen(),
+        '/welcome': (context) =>
+            const WelcomeScreen(),
 
-          '/forgot-password': (context) => const ForgotPasswordScreen(),
+        '/login': (context) =>
+            const LoginScreen(),
 
-          '/home': (context) => const MainShell(),
-        },
-      ),
+        '/signup': (context) =>
+            const SignUpScreen(),
+
+        '/forgot-password': (context) =>
+            const ForgotPasswordScreen(),
+
+        '/home': (context) =>
+            const MainShell(),
+      },
     );
   }
 }
