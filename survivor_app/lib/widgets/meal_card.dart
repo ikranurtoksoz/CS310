@@ -55,7 +55,7 @@ class MealCard extends StatelessWidget {
             child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              MealThumb(meal: meal),
+              _MealImage(meal: meal),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
@@ -148,6 +148,43 @@ class MealCard extends StatelessWidget {
           ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Left tile of a [MealCard].
+///
+/// Uses [Meal.imageUrl] when set. Without it, or if it fails to load, falls
+/// back to [MealThumb] (Wikipedia thumbnail, then [CategoryTile]).
+class _MealImage extends StatelessWidget {
+  const _MealImage({required this.meal});
+
+  final Meal meal;
+  static const double size = 96;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = meal.imageUrl;
+    final fallback = MealThumb(meal: meal, size: size);
+    if (url == null) return fallback;
+
+    return SizedBox(
+      width: size,
+      // Positioned.fill keeps the image from driving the card height.
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Image.network(
+              url,
+              fit: BoxFit.cover,
+              loadingBuilder: (context, child, progress) => progress == null
+                  ? child
+                  : Image.asset(MealCard.placeholder, fit: BoxFit.cover),
+              errorBuilder: (context, error, stack) => fallback,
+            ),
+          ),
+        ],
       ),
     );
   }
