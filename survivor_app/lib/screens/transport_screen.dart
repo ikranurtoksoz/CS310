@@ -3,9 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
-import '../data/mock_transport_data.dart';
 import '../models/route.dart';
-import 'route_detail_screen.dart';
+import '../providers/transport_provider.dart';
+import '../services/transport_repository.dart';
+import '../utils/transport_day.dart';
 
 class TransportScreen extends StatefulWidget {
   const TransportScreen({super.key});
@@ -15,34 +16,65 @@ class TransportScreen extends StatefulWidget {
 }
 
 class _TransportScreenState extends State<TransportScreen> {
-  String transportType = 'Shuttle';
-  String dayType = 'Weekday';
+  String transportType = 'Bus';
+  String dayType = TransportDay.fromDate(DateTime.now());
   String origin = 'All';
   String destination = 'All';
   String afterTime = 'All';
+
   Timer? _clockTimer;
+
+  late final IettTransportRepository _repository;
+  late final TransportProvider _provider;
 
   @override
   void initState() {
     super.initState();
-    // Refresh the countdown once per minute.
+
+    _repository = IettTransportRepository();
+
+    _provider = TransportProvider(repository: _repository);
+
+    _provider.addListener(_onTransportChanged);
+    _provider.loadRoutes();
+
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() {});
+    });
+  }
+
+  void _onTransportChanged() {
+    if (!mounted) return;
+
+    setState(() {
+      final availableLocations = locations;
+
+      if (!availableLocations.contains(origin)) {
+        origin = 'All';
+      }
+
+      if (!availableLocations.contains(destination)) {
+        destination = 'All';
+      }
     });
   }
 
   @override
   void dispose() {
     _clockTimer?.cancel();
+    _provider.removeListener(_onTransportChanged);
+    _provider.dispose();
+    _repository.dispose();
     super.dispose();
   }
 
-  List<String> get locations => mockTransportRoutes
-      .where((r) => r.transportType == transportType)
-      .expand((r) => [r.origin, r.destination])
-      .toSet()
-      .toList()
-    ..sort();
+  List<String> get locations =>
+      _provider.routes
+          .where((r) => r.transportType == transportType)
+          .expand((r) => [r.origin, r.destination])
+          .toSet()
+          .toList()
+        ..sort();
 
   int _minutesOfDay(String time) {
     final parts = time.split(':');
@@ -51,13 +83,16 @@ class _TransportScreenState extends State<TransportScreen> {
 
   int? _minutesUntil(String time) {
     final now = TimeOfDay.now();
+
     final difference = _minutesOfDay(time) - (now.hour * 60 + now.minute);
+
     return difference >= 0 ? difference : null;
   }
 
   String? _nextDeparture(List<String> times) {
     final future = times.where((time) => _minutesUntil(time) != null).toList()
       ..sort();
+
     return future.isEmpty ? null : future.first;
   }
 
@@ -87,9 +122,10 @@ class _TransportScreenState extends State<TransportScreen> {
   @override
   Widget build(BuildContext context) {
     final options = ['All', ...locations];
-    final matches = mockTransportRoutes.where((r) {
+
+    final matches = _provider.routes.where((r) {
       return r.transportType == transportType &&
-          r.dayType == dayType &&
+          TransportDay.matches(r.dayType, dayType) &&
           (origin == 'All' || r.origin == origin) &&
           (destination == 'All' || r.destination == destination) &&
           (afterTime == 'All' ||
@@ -98,7 +134,16 @@ class _TransportScreenState extends State<TransportScreen> {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      appBar: AppBar(title: const Text('Transportation')),
+      appBar: AppBar(
+        title: const Text('Transportation'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh schedules',
+            onPressed: _provider.isLoading ? null : () => _provider.refresh(),
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -120,64 +165,112 @@ class _TransportScreenState extends State<TransportScreen> {
             }),
           ),
           const SizedBox(height: 16),
-          _dropdown('Origin', origin, options, (x) => origin = x),
-          const SizedBox(height: 10),
-          _dropdown('Destination', destination, options, (x) => destination = x),
-          const SizedBox(height: 10),
-          _dropdown('Day type', dayType, const ['Weekday', 'Weekend'],
-              (x) => dayType = x),
-          const SizedBox(height: 10),
-          _dropdown(
-            'Departure after',
-            afterTime,
-            const [
-              'All', '06:00', '08:00', '10:00', '12:00',
-              '14:00', '16:00', '18:00', '20:00'
-            ],
-            (x) => afterTime = x,
-          ),
-          const SizedBox(height: 20),
-          Text(
-            'Available routes (${matches.length})',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 8),
-          if (matches.isEmpty)
+
+          if (transportType == 'Shuttle')
             const Padding(
-              padding: EdgeInsets.all(20),
-              child: Text('No matching departures.'),
+              padding: EdgeInsets.all(24),
+              child: Column(
+                children: [
+                  Icon(Icons.airport_shuttle, size: 40),
+                  SizedBox(height: 12),
+                  Text(
+                    'Shuttle schedules are currently unavailable.',
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            )
+          else if (_provider.isLoading)
+            const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_provider.hasError)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                  const Icon(Icons.cloud_off_outlined, size: 40),
+                  const SizedBox(height: 12),
+                  Text(_provider.error!, textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  ElevatedButton.icon(
+                    onPressed: () => _provider.refresh(),
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Retry'),
+                  ),
+                ],
+              ),
+            )
+          else ...[
+            _dropdown('Origin', origin, options, (x) => origin = x),
+            const SizedBox(height: 10),
+            _dropdown(
+              'Destination',
+              destination,
+              options,
+              (x) => destination = x,
             ),
-          for (final route in matches) _routeCard(context, route),
-          const SizedBox(height: 12),
-          const Text(
-            'DEMO DATA: routes, times and fares are illustrative only. '
-            'Please do not rely on them for actual travel.',
-            style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-          ),
+            const SizedBox(height: 10),
+            _dropdown(
+              'Day type',
+              dayType,
+              TransportDay.options,
+              (x) => dayType = x,
+            ),
+            const SizedBox(height: 10),
+            _dropdown('Departure after', afterTime, const [
+              'All',
+              '06:00',
+              '08:00',
+              '10:00',
+              '12:00',
+              '14:00',
+              '16:00',
+              '18:00',
+              '20:00',
+            ], (x) => afterTime = x),
+            const SizedBox(height: 20),
+            Text(
+              'Available routes (${matches.length})',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
+            if (matches.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(20),
+                child: Text('No matching departures.'),
+              ),
+            for (final route in matches) _routeCard(context, route),
+            const SizedBox(height: 12),
+            const Text(
+              'KM18 schedules are retrieved from a third-party '
+              'transport API. Verify departure times with IETT '
+              'before travelling.',
+              style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+            ),
+          ],
         ],
       ),
     );
   }
 
   Widget _routeCard(BuildContext context, TransportRoute route) {
-    final visibleTimes = route.departureTimes
-        .where((t) => afterTime == 'All' || t.compareTo(afterTime) >= 0)
-        .toList()
-      ..sort();
-    final todayType =
-        DateTime.now().weekday >= 6 ? 'Weekend' : 'Weekday';
-    final isToday = route.dayType == todayType;
+    final visibleTimes =
+        route.departureTimes
+            .where((t) => afterTime == 'All' || t.compareTo(afterTime) >= 0)
+            .toList()
+          ..sort();
+
+    final isToday = TransportDay.isToday(route.dayType);
     final next = isToday ? _nextDeparture(visibleTimes) : null;
 
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => RouteDetailScreen(route: route),
-          ),
-        ),
+        // Route details will be enabled after removing
+        // their dependency on mock transport data.
+        onTap: null,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -185,11 +278,7 @@ class _TransportScreenState extends State<TransportScreen> {
             children: [
               Row(
                 children: [
-                  Icon(
-                    route.transportType == 'Bus'
-                        ? Icons.directions_bus
-                        : Icons.airport_shuttle,
-                  ),
+                  const Icon(Icons.directions_bus),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -203,28 +292,30 @@ class _TransportScreenState extends State<TransportScreen> {
                   Text(
                     route.studentFare == null || route.fullFare == null
                         ? 'Fare: N/A'
-                        : 'SUCard ${route.studentFare!.toStringAsFixed(0)} TL | ${route.fullFare!.toStringAsFixed(0)} TL',
+                        : 'SUCard ${route.studentFare!.toStringAsFixed(0)} TL | '
+                              '${route.fullFare!.toStringAsFixed(0)} TL',
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ],
               ),
               const SizedBox(height: 6),
-              Text('${route.origin}  →  ${route.destination}'),
+              Text('${route.origin} → ${route.destination}'),
               const SizedBox(height: 12),
-              const Text('Departure times',
-                  style: TextStyle(fontWeight: FontWeight.w600)),
+              const Text(
+                'Departure times',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: visibleTimes.map((time) {
                   final remaining = isToday ? _minutesUntil(time) : null;
-                  final isPast = isToday && remaining == null;
-                  final isNext = isToday && next == time;
+
                   return _DepartureChip(
                     time: time,
-                    isPast: isPast,
-                    isNext: isNext,
+                    isPast: isToday && remaining == null,
+                    isNext: isToday && next == time,
                     remaining: remaining,
                   );
                 }).toList(),
@@ -235,9 +326,11 @@ class _TransportScreenState extends State<TransportScreen> {
                   next == null
                       ? 'No more departures today'
                       : 'Next departure: $next'
-                          '${_minutesUntil(next) == 0 ? ' · leaving now' : ' · ${_minutesUntil(next)} min left'}',
+                            '${_minutesUntil(next) == 0 ? ' · leaving now' : ' · ${_minutesUntil(next)} min left'}',
                   style: TextStyle(
-                    color: next == null ? AppTheme.textSecondary : AppTheme.accentStrong,
+                    color: next == null
+                        ? AppTheme.textSecondary
+                        : AppTheme.accentStrong,
                     fontWeight: FontWeight.w600,
                   ),
                 )
@@ -246,11 +339,6 @@ class _TransportScreenState extends State<TransportScreen> {
                   '${route.dayType} schedule',
                   style: const TextStyle(color: AppTheme.textSecondary),
                 ),
-              const SizedBox(height: 4),
-              const Align(
-                alignment: Alignment.centerRight,
-                child: Icon(Icons.chevron_right),
-              ),
             ],
           ),
         ),
@@ -277,8 +365,8 @@ class _DepartureChip extends StatelessWidget {
     final color = isNext
         ? AppTheme.accentStrong
         : isPast
-            ? AppTheme.textSecondary
-            : Theme.of(context).colorScheme.primary;
+        ? AppTheme.textSecondary
+        : Theme.of(context).colorScheme.primary;
 
     return Opacity(
       opacity: isPast ? 0.35 : 1,
