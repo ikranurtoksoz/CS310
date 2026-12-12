@@ -7,6 +7,7 @@ import '../models/route.dart';
 import '../providers/transport_provider.dart';
 import '../services/transport_repository.dart';
 import '../utils/transport_day.dart';
+import 'route_detail_screen.dart';
 
 class TransportScreen extends StatefulWidget {
   const TransportScreen({super.key});
@@ -268,9 +269,13 @@ class _TransportScreenState extends State<TransportScreen> {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        // Route details will be enabled after removing
-        // their dependency on mock transport data.
-        onTap: null,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) =>
+                RouteDetailScreen(route: route, provider: _provider),
+          ),
+        ),
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
