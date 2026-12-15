@@ -1,12 +1,46 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:survivor_app/providers/auth_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:survivor_app/screens/main_shell.dart';
 import 'package:survivor_app/theme/app_theme.dart';
 
-Widget _app() => MaterialApp(
-  theme: AppTheme.lightTheme,
-  routes: {'/welcome': (_) => const Scaffold(body: Text('Welcome page'))},
-  home: const MainShell(),
+class FakeAuthProvider extends ChangeNotifier implements AuthProvider {
+  FakeAuthProvider(this.admin);
+
+  final bool admin;
+  bool signedOut = false;
+
+  @override
+  bool get isAdmin => admin;
+
+  @override
+  String get name => 'Test Student';
+
+  @override
+  String get email => 'student@example.com';
+
+  @override
+  Future<bool> signOut() async {
+    signedOut = true;
+    notifyListeners();
+    return true;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Widget _app({bool isAdmin = true}) => ChangeNotifierProvider<AuthProvider>(
+  create: (_) => FakeAuthProvider(isAdmin),
+  child: MaterialApp(
+    theme: AppTheme.lightTheme,
+    initialRoute: '/home',
+    routes: {
+      '/': (_) => const Scaffold(body: Text('Welcome page')),
+      '/home': (_) => const MainShell(),
+    },
+  ),
 );
 
 void main() {
@@ -40,13 +74,14 @@ void main() {
   });
 
   testWidgets('Standard profile hides admin entries', (tester) async {
-    await tester.pumpWidget(_app());
+    await tester.pumpWidget(_app(isAdmin: false));
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
 
-    // Tapping the avatar toggles the demo role.
     await tester.tap(find.byType(CircleAvatar));
     await tester.pumpAndSettle();
+
+    expect(find.text('Test Student'), findsOneWidget);
     expect(find.text('Admin: update data'), findsNothing);
     expect(find.text('Clear cached data'), findsNothing);
     expect(find.text('Role: admin'), findsNothing);
@@ -60,6 +95,10 @@ void main() {
     await tester.tap(find.text('Log out'));
     await tester.pumpAndSettle();
     expect(find.text('Welcome page'), findsOneWidget);
+    final auth =
+        tester.element(find.text('Welcome page')).read<AuthProvider>()
+            as FakeAuthProvider;
+    expect(auth.signedOut, isTrue);
   });
 
   testWidgets('Valid admin submission shows a confirmation dialog', (

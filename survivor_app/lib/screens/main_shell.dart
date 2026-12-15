@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../providers/auth_provider.dart';
 
 import '../theme/app_theme.dart';
 import 'favourites_screen.dart';
@@ -24,29 +27,26 @@ class _MainShellState extends State<MainShell> {
   late int _index = widget.initialIndex;
 
   // Demo role until real authentication decides who is an admin.
-  bool _isAdmin = true;
 
   void _select(int i) => setState(() => _index = i);
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
     return Scaffold(
       body: GradientBackground(
         child: IndexedStack(
           index: _index,
           children: [
             HomeScreen(
-              userName: _isAdmin ? 'Esra' : 'Tülin',
+              userName: auth.name,
               onSeeAllDepartures: () => _select(_transportIndex),
               onSeeFullMenus: () => _select(_menusIndex),
             ),
             const TransportScreen(),
             const MenusScreen(),
             const FavouritesScreen(),
-            ProfileScreen(
-              isAdmin: _isAdmin,
-              onToggleRole: () => setState(() => _isAdmin = !_isAdmin),
-            ),
+            ProfileScreen(isAdmin: auth.isAdmin, onToggleRole: () {}),
           ],
         ),
       ),

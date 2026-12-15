@@ -1,5 +1,4 @@
-
-name: survivor_app
+﻿name: survivor_app
 description: "SUrvivor - Sabanci University Campus Companion"
 
 publish_to: 'none'
@@ -16,10 +15,12 @@ dependencies:
   cupertino_icons: ^1.0.8
   google_fonts: ^6.2.1
   http: ^1.6.0
+  firebase_core: ^5.2.0
+  firebase_auth: ^7.1.0
   cloud_firestore: ^7.2.0
+  provider: ^6.1.5+1
   shared_preferences: ^2.5.6
   connectivity_plus: ^7.3.2
-  firebase_core: ^5.2.0
   html: ^0.15.8
 
 dev_dependencies:
