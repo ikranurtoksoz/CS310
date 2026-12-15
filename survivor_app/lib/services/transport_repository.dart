@@ -2,6 +2,7 @@ import '../data/mock_transport_data.dart';
 import '../models/route.dart';
 import 'iett_api_service.dart';
 import 'km18_schedule_mapper.dart';
+import 'km18_fare_service.dart';
 
 /// Common interface for transport data sources.
 abstract class TransportRepository {
@@ -23,17 +24,24 @@ class MockTransportRepository implements TransportRepository {
 
 /// Repository providing KM18 schedules from the IETT API.
 class IettTransportRepository implements TransportRepository {
-  IettTransportRepository({IettApiService? apiService})
+  IettTransportRepository({IettApiService? apiService, this.fareService})
     : _apiService = apiService ?? IettApiService(),
       _ownsService = apiService == null;
 
   final IettApiService _apiService;
   final bool _ownsService;
+  final Km18FareService? fareService;
 
   @override
   Stream<List<TransportRoute>> watchAll() async* {
     final records = await _apiService.fetchKm18Schedule();
-    yield Km18ScheduleMapper.map(records);
+    final fares = await fareService?.fetchFares();
+
+    yield Km18ScheduleMapper.map(
+      records,
+      studentFare: fares?.student,
+      fullFare: fares?.full,
+    );
   }
 
   void dispose() {

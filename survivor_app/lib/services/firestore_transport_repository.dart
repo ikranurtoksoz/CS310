@@ -25,6 +25,13 @@ class FirestoreTransportRepository implements TransportRepository {
       final routes = <TransportRoute>[];
 
       for (final document in snapshot.docs) {
+        final data = document.data();
+
+        if (document.id == 'km18' &&
+            data['scheduleSource'] == 'iett_api' &&
+            data['departures'] == null) {
+          continue;
+        }
         routes.addAll(
           FirestoreTransportMapper.map(document.id, document.data()),
         );

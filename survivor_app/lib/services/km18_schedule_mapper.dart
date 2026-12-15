@@ -9,7 +9,11 @@ class Km18ScheduleMapper {
 
   static final RegExp _validTime = RegExp(r'^([01][0-9]|2[0-3]):[0-5][0-9]$');
 
-  static List<TransportRoute> map(List<Map<String, dynamic>> records) {
+  static List<TransportRoute> map(
+    List<Map<String, dynamic>> records, {
+    double? studentFare,
+    double? fullFare,
+  }) {
     final grouped = <String, Set<String>>{};
 
     for (final record in records) {
@@ -61,6 +65,8 @@ class Km18ScheduleMapper {
             dayType: day,
             departureTimes: sortedTimes,
             transportType: 'Bus',
+            studentFare: studentFare,
+            fullFare: fullFare,
           ),
         );
       }

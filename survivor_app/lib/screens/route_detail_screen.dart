@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import '../models/route.dart';
+import '../utils/transport_fare.dart';
 import '../providers/transport_provider.dart';
 import '../services/favorite_service.dart';
 import '../utils/transport_day.dart';
@@ -211,10 +212,12 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
           const SizedBox(height: 8),
           Text('${widget.route.transportType} · ${widget.route.name}'),
           Text(
-            widget.route.studentFare == null || widget.route.fullFare == null
-                ? 'Fare unavailable'
-                : 'SUCard: ${widget.route.studentFare!.toStringAsFixed(0)} TL | '
-                      'Full: ${widget.route.fullFare!.toStringAsFixed(0)} TL',
+            formatTransportFare(
+              (provider?.routes ?? <TransportRoute>[])
+                      .where((r) => r.routeKey == widget.route.routeKey)
+                      .firstOrNull ??
+                  widget.route,
+            ),
           ),
           const SizedBox(height: 16),
           SegmentedButton<String>(

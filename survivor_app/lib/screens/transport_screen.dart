@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import '../models/route.dart';
+import '../utils/transport_fare.dart';
 import '../providers/transport_provider.dart';
 import '../providers/transport_state.dart';
 import '../utils/transport_day.dart';
@@ -310,10 +311,7 @@ class _TransportScreenState extends State<TransportScreen> {
                     ),
                   ),
                   Text(
-                    route.studentFare == null || route.fullFare == null
-                        ? 'Fare: N/A'
-                        : 'SUCard ${route.studentFare!.toStringAsFixed(0)} TL | '
-                              '${route.fullFare!.toStringAsFixed(0)} TL',
+                    formatTransportFare(route),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ],

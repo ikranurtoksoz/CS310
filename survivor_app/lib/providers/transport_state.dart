@@ -1,5 +1,6 @@
 import '../services/firestore_transport_repository.dart';
 import '../services/transport_repository.dart';
+import '../services/km18_fare_service.dart';
 import 'transport_provider.dart';
 
 class TransportState {
@@ -8,7 +9,7 @@ class TransportState {
     TransportRepository? shuttleRepository,
   }) {
     _ownedBusRepository = busRepository == null
-        ? IettTransportRepository()
+        ? IettTransportRepository(fareService: Km18FareService())
         : null;
 
     bus = TransportProvider(repository: busRepository ?? _ownedBusRepository!);
