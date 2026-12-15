@@ -5,13 +5,14 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../models/route.dart';
 import '../providers/transport_provider.dart';
-import '../services/transport_repository.dart';
-import '../services/firestore_transport_repository.dart';
+import '../providers/transport_state.dart';
 import '../utils/transport_day.dart';
 import 'route_detail_screen.dart';
 
 class TransportScreen extends StatefulWidget {
-  const TransportScreen({super.key});
+  const TransportScreen({super.key, this.transportState});
+
+  final TransportState? transportState;
 
   @override
   State<TransportScreen> createState() => _TransportScreenState();
@@ -26,10 +27,11 @@ class _TransportScreenState extends State<TransportScreen> {
 
   Timer? _clockTimer;
 
-  late final IettTransportRepository _repository;
-  late final TransportProvider _busProvider;
-  late final FirestoreTransportRepository _shuttleRepository;
-  late final TransportProvider _shuttleProvider;
+  late final TransportState _transportState;
+  late final bool _ownsTransportState;
+
+  TransportProvider get _busProvider => _transportState.bus;
+  TransportProvider get _shuttleProvider => _transportState.shuttle;
 
   TransportProvider get _provider =>
       transportType == 'Shuttle' ? _shuttleProvider : _busProvider;
@@ -38,18 +40,15 @@ class _TransportScreenState extends State<TransportScreen> {
   void initState() {
     super.initState();
 
-    _repository = IettTransportRepository();
-
-    _busProvider = TransportProvider(repository: _repository);
-
-    _shuttleRepository = FirestoreTransportRepository(transportType: 'Shuttle');
-
-    _shuttleProvider = TransportProvider(repository: _shuttleRepository);
+    _ownsTransportState = widget.transportState == null;
+    _transportState = widget.transportState ?? TransportState();
 
     _busProvider.addListener(_onBusChanged);
     _shuttleProvider.addListener(_onShuttleChanged);
-    _busProvider.loadRoutes();
-    _shuttleProvider.loadRoutes();
+
+    if (_ownsTransportState) {
+      _transportState.load();
+    }
 
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() {});
@@ -85,9 +84,9 @@ class _TransportScreenState extends State<TransportScreen> {
     _clockTimer?.cancel();
     _busProvider.removeListener(_onBusChanged);
     _shuttleProvider.removeListener(_onShuttleChanged);
-    _busProvider.dispose();
-    _shuttleProvider.dispose();
-    _repository.dispose();
+    if (_ownsTransportState) {
+      _transportState.dispose();
+    }
     super.dispose();
   }
 

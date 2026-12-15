@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import '../providers/transport_state.dart';
 
 import '../theme/app_theme.dart';
 import 'favourites_screen.dart';
@@ -25,6 +26,20 @@ class _MainShellState extends State<MainShell> {
   static const _menusIndex = 2;
 
   late int _index = widget.initialIndex;
+  late final TransportState _transportState;
+
+  @override
+  void initState() {
+    super.initState();
+    _transportState = TransportState();
+    _transportState.load();
+  }
+
+  @override
+  void dispose() {
+    _transportState.dispose();
+    super.dispose();
+  }
 
   // Demo role until real authentication decides who is an admin.
 
@@ -43,9 +58,9 @@ class _MainShellState extends State<MainShell> {
               onSeeAllDepartures: () => _select(_transportIndex),
               onSeeFullMenus: () => _select(_menusIndex),
             ),
-            const TransportScreen(),
+            TransportScreen(transportState: _transportState),
             const MenusScreen(),
-            const FavouritesScreen(),
+            FavouritesScreen(transportState: _transportState),
             ProfileScreen(isAdmin: auth.isAdmin, onToggleRole: () {}),
           ],
         ),
