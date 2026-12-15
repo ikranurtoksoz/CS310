@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../providers/auth_provider.dart';
 
 import '../theme/app_theme.dart';
 import '../widgets/app_widgets.dart';
@@ -80,10 +83,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final isAdmin = widget.isAdmin;
-    final name = isAdmin ? 'Esra Yağışan' : 'Tülin Çevik';
-    final email = isAdmin
-        ? 'esra.yagisan@sabanciuniv.edu'
-        : 'tulin.cevik@sabanciuniv.edu';
+    final auth = context.watch<AuthProvider>();
+    final name = auth.name.isEmpty ? 'User' : auth.name;
+    final email = auth.email;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -102,7 +104,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: Row(
                     children: [
                       GestureDetector(
-                        onTap: widget.onToggleRole,
                         child: CircleAvatar(
                           radius: 28,
                           backgroundColor: AppTheme.accent,
@@ -196,11 +197,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
             child: ActionButton(
               label: 'Log out',
-              onPressed: () => Navigator.pushNamedAndRemoveUntil(
-                context,
-                '/welcome',
-                (route) => false,
-              ),
+              onPressed: () async {
+                final auth = context.read<AuthProvider>();
+                final success = await auth.signOut();
+                if (!context.mounted) return;
+                if (success) {
+                  Navigator.pushNamedAndRemoveUntil(
+                    context,
+                    '/',
+                    (route) => false,
+                  );
+                } else {
+                  _snack(auth.errorMessage ?? 'Logout failed');
+                }
+              },
             ),
           ),
         ],
