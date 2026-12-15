@@ -31,10 +31,48 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
         : widget.route.dayType;
 
     widget.provider?.addListener(_onRoutesChanged);
+    _loadFavorites();
 
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() {});
     });
+  }
+
+  Future<void> _loadFavorites() async {
+    try {
+      await FavoriteService.ensureLoaded();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not load favorites.')),
+      );
+    }
+  }
+
+  Future<void> _toggleFavorite() async {
+    try {
+      await FavoriteService.toggleFavorite(widget.route.routeKey);
+
+      if (!mounted) return;
+
+      final saved = FavoriteService.isFavorite(widget.route.routeKey);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            saved ? 'Added to favorites' : 'Removed from favorites',
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not save favorite. Please try again.'),
+        ),
+      );
+    }
   }
 
   void _onRoutesChanged() {
@@ -157,17 +195,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                   saved ? Icons.favorite : Icons.favorite_border,
                   color: saved ? AppTheme.accentStrong : AppTheme.coolGray,
                 ),
-                onPressed: () {
-                  FavoriteService.toggleFavorite(widget.route.routeKey);
-
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        saved ? 'Removed from favorites' : 'Added to favorites',
-                      ),
-                    ),
-                  );
-                },
+                onPressed: _toggleFavorite,
               );
             },
           ),
