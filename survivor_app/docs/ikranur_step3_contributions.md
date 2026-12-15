@@ -26,7 +26,7 @@
 - Total automated tests: 39 passed.
 - iOS simulator build and launch: Successful.
 - Web authentication flow: Manually verified.
-- Password reset request: Verified.
+- Password reset request, email delivery, password change and login with the new password: Verified.
 
 ## Reproducing Tests
 Run from survivor_app:
@@ -41,7 +41,6 @@ Firestore emulator testing requires Java 21, Node.js and Firebase CLI.
 
 ## Remaining Verification
 - Manual authentication flow on iOS.
-- Actual password reset email delivery.
 - Additional authentication-specific automated tests.
 - Final integration with teammates' Firestore favorites schema.
 - Existing admin widget test tap warnings.
