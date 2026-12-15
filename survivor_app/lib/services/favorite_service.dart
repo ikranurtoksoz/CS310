@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'route_favorites_repository.dart';
 
 class FavoriteService {
   FavoriteService._();
@@ -8,58 +12,154 @@ class FavoriteService {
 
   static final ValueNotifier<Set<String>> favorites = ValueNotifier(<String>{});
 
+  static String? _uid;
+  static int _generation = 0;
+
+  static RouteFavoritesRepository? _repository;
+  static StreamSubscription<Set<String>>? _subscription;
+
   static Future<void>? _loading;
   static Future<void> _pendingWrite = Future<void>.value();
 
-  static Future<void> ensureLoaded() {
-    return _loading ??= _load();
+  static String? get currentUid => _uid;
+
+  static String storageKeyFor(String uid) => '$storageKey.$uid';
+
+  static String get _activeStorageKey =>
+      _uid == null ? storageKey : storageKeyFor(_uid!);
+
+  static Future<void> bindUser(
+    String uid, {
+    RouteFavoritesRepository? repository,
+  }) async {
+    if (_uid == uid) {
+      await ensureLoaded();
+      return;
+    }
+
+    final generation = ++_generation;
+
+    final previousSubscription = _subscription;
+    _subscription = null;
+
+    _uid = uid;
+    _repository = repository ?? RouteFavoritesRepository();
+    _loading = null;
+    _pendingWrite = Future<void>.value();
+
+    favorites.value = <String>{};
+
+    await previousSubscription?.cancel();
+
+    if (generation != _generation) return;
+
+    await ensureLoaded();
+
+    if (generation != _generation) return;
+
+    _subscription = _repository!
+        .watchFavorites(uid)
+        .listen(
+          (routes) {
+            if (generation != _generation) return;
+
+            favorites.value = Set<String>.unmodifiable(routes);
+
+            unawaited(
+              _cacheRoutes(storageKeyFor(uid), routes).catchError((
+                Object error,
+              ) {
+                debugPrint('FavoriteService: cache failed: $error');
+              }),
+            );
+          },
+          onError: (Object error) {
+            debugPrint('FavoriteService: sync failed: $error');
+          },
+        );
   }
 
-  static Future<void> _load() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final saved = prefs.getStringList(storageKey) ?? [];
+  static Future<void> unbindUser() async {
+    ++_generation;
 
-      favorites.value = Set<String>.unmodifiable(saved);
-    } catch (error) {
-      debugPrint('FavoriteService: load failed: $error');
-      rethrow;
-    }
+    final previousSubscription = _subscription;
+
+    _subscription = null;
+    _uid = null;
+    _repository = null;
+    _loading = null;
+    _pendingWrite = Future<void>.value();
+
+    favorites.value = <String>{};
+
+    await previousSubscription?.cancel();
+  }
+
+  static Future<void> ensureLoaded() {
+    return _loading ??= _load(_generation, _activeStorageKey);
+  }
+
+  static Future<void> _load(int generation, String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getStringList(key) ?? [];
+
+    if (generation != _generation) return;
+
+    favorites.value = Set<String>.unmodifiable(saved);
   }
 
   static bool isFavorite(String routeKey) => favorites.value.contains(routeKey);
 
   static Future<void> toggleFavorite(String routeKey) {
-    return _enqueue(() async {
-      await ensureLoaded();
-
-      final updated = Set<String>.from(favorites.value);
-
-      if (!updated.add(routeKey)) {
-        updated.remove(routeKey);
-      }
-
-      await _save(updated);
-    });
+    return _change(routeKey);
   }
 
   static Future<void> addFavorite(String routeKey) {
-    return _enqueue(() async {
-      await ensureLoaded();
-
-      final updated = Set<String>.from(favorites.value)..add(routeKey);
-
-      await _save(updated);
-    });
+    return _change(routeKey, add: true);
   }
 
   static Future<void> removeFavorite(String routeKey) {
+    return _change(routeKey, add: false);
+  }
+
+  static Future<void> _change(String routeKey, {bool? add}) {
+    final generation = _generation;
+    final uid = _uid;
+    final repository = _repository;
+    final key = _activeStorageKey;
+
     return _enqueue(() async {
+      if (generation != _generation) return;
+
       await ensureLoaded();
 
-      final updated = Set<String>.from(favorites.value)..remove(routeKey);
+      if (generation != _generation) return;
 
-      await _save(updated);
+      final shouldAdd = add ?? !isFavorite(routeKey);
+
+      if (uid != null && repository != null) {
+        if (shouldAdd) {
+          await repository.addFavorite(uid, routeKey);
+        } else {
+          await repository.removeFavorite(uid, routeKey);
+        }
+      }
+
+      if (generation != _generation) return;
+
+      final updated = Set<String>.from(favorites.value);
+
+      if (shouldAdd) {
+        updated.add(routeKey);
+      } else {
+        updated.remove(routeKey);
+      }
+
+      await _cacheRoutes(key, updated);
+
+      if (generation != _generation) return;
+
+      favorites.value = Set<String>.unmodifiable(updated);
     });
   }
 
@@ -76,25 +176,21 @@ class FavoriteService {
     return result;
   }
 
-  static Future<void> _save(Set<String> updated) async {
+  static Future<void> _cacheRoutes(String key, Set<String> routes) async {
     final prefs = await SharedPreferences.getInstance();
-    final values = updated.toList()..sort();
+    final values = routes.toList()..sort();
 
-    final success = await prefs.setStringList(storageKey, values);
+    final success = await prefs.setStringList(key, values);
 
     if (!success) {
       throw StateError('Could not save route favorites.');
     }
-
-    favorites.value = Set<String>.unmodifiable(updated);
   }
 
   static List<String> getFavoriteRouteIds() => favorites.value.toList();
 
   @visibleForTesting
   static void resetForTest() {
-    favorites.value = <String>{};
-    _loading = null;
-    _pendingWrite = Future<void>.value();
+    unawaited(unbindUser());
   }
 }

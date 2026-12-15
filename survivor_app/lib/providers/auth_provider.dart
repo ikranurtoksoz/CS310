@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/app_user.dart';
 import '../services/auth_repository.dart';
+import '../services/favorite_service.dart';
 
 class AuthProvider extends ChangeNotifier {
   final AuthRepository _repository;
@@ -42,6 +43,14 @@ class AuthProvider extends ChangeNotifier {
   void _onAuthChanged(User? user) {
     _userSubscription?.cancel();
 
+    if (FavoriteService.currentUid != user?.uid) {
+      unawaited(
+        FavoriteService.unbindUser().catchError((Object error) {
+          debugPrint('Favorite cleanup failed: $error');
+        }),
+      );
+    }
+
     _firebaseUser = user;
     _appUser = null;
     _profileError = null;
@@ -60,6 +69,14 @@ class AuthProvider extends ChangeNotifier {
         .listen(
           (profile) {
             if (_firebaseUser?.uid != user.uid) return;
+
+            if (profile != null && FavoriteService.currentUid != user.uid) {
+              unawaited(
+                FavoriteService.bindUser(user.uid).catchError((Object error) {
+                  debugPrint('Favorite initialization failed: $error');
+                }),
+              );
+            }
 
             _appUser = profile;
             _profileError = null;
@@ -162,6 +179,7 @@ class AuthProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    unawaited(FavoriteService.unbindUser());
     _authSubscription?.cancel();
     _userSubscription?.cancel();
     super.dispose();
