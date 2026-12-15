@@ -4,9 +4,9 @@ import 'package:firebase_auth/firebase_auth.dart'
     show User, FirebaseAuthException;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/models/app_user.dart';
-import '../lib/providers/auth_provider.dart';
-import '../lib/services/auth_repository.dart';
+import 'package:survivor_app/models/app_user.dart';
+import 'package:survivor_app/providers/auth_provider.dart';
+import 'package:survivor_app/services/auth_repository.dart';
 
 class FakeUser implements User {
   @override

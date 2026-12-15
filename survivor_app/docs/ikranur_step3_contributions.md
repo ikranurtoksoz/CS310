@@ -21,9 +21,9 @@
 
 ## Validation Results
 - Flutter analyze: No issues found.
-- Flutter automated tests: 23/23 passed.
+- Flutter automated tests: 35/35 passed, including 12 AuthProvider unit tests.
 - Firestore security tests: 16/16 passed.
-- Total automated tests: 39 passed.
+- Total automated tests: 51 passed.
 - iOS simulator build and launch: Successful.
 - Web authentication flow: Manually verified.
 - Password reset request, email delivery, password change and login with the new password: Verified.
@@ -40,7 +40,6 @@ firebase emulators:exec --only firestore --project demo-survivor "$(command -v n
 Firestore emulator testing requires Java 21, Node.js and Firebase CLI.
 
 ## Remaining Verification
-- Manual authentication flow on iOS.
-- Additional authentication-specific automated tests.
+- Manual authentication flow on iOS remains unverified because the Simulator GUI could not be opened.
 - Final integration with teammates' Firestore favorites schema.
 - Existing admin widget test tap warnings.
