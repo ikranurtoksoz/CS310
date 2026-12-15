@@ -6,24 +6,22 @@ import 'transport_repository.dart';
 
 /// Provides real-time transport schedules from Cloud Firestore.
 class FirestoreTransportRepository implements TransportRepository {
-  FirestoreTransportRepository({
-    FirebaseFirestore? firestore,
-    this.transportType,
-  }) : _firestore = firestore ?? FirebaseFirestore.instance;
+  FirestoreTransportRepository({this.firestore, this.transportType});
 
-  final FirebaseFirestore _firestore;
-
+  final FirebaseFirestore? firestore;
   final String? transportType;
 
   @override
-  Stream<List<TransportRoute>> watchAll() {
-    Query<Map<String, dynamic>> query = _firestore.collection('routes');
+  Stream<List<TransportRoute>> watchAll() async* {
+    final db = firestore ?? FirebaseFirestore.instance;
+
+    Query<Map<String, dynamic>> query = db.collection('routes');
 
     if (transportType != null) {
       query = query.where('type', isEqualTo: transportType);
     }
 
-    return query.snapshots().map((snapshot) {
+    yield* query.snapshots().map((snapshot) {
       final routes = <TransportRoute>[];
 
       for (final document in snapshot.docs) {

@@ -6,6 +6,7 @@ import '../theme/app_theme.dart';
 import '../models/route.dart';
 import '../providers/transport_provider.dart';
 import '../services/transport_repository.dart';
+import '../services/firestore_transport_repository.dart';
 import '../utils/transport_day.dart';
 import 'route_detail_screen.dart';
 
@@ -26,7 +27,12 @@ class _TransportScreenState extends State<TransportScreen> {
   Timer? _clockTimer;
 
   late final IettTransportRepository _repository;
-  late final TransportProvider _provider;
+  late final TransportProvider _busProvider;
+  late final FirestoreTransportRepository _shuttleRepository;
+  late final TransportProvider _shuttleProvider;
+
+  TransportProvider get _provider =>
+      transportType == 'Shuttle' ? _shuttleProvider : _busProvider;
 
   @override
   void initState() {
@@ -34,14 +40,28 @@ class _TransportScreenState extends State<TransportScreen> {
 
     _repository = IettTransportRepository();
 
-    _provider = TransportProvider(repository: _repository);
+    _busProvider = TransportProvider(repository: _repository);
 
-    _provider.addListener(_onTransportChanged);
-    _provider.loadRoutes();
+    _shuttleRepository = FirestoreTransportRepository(transportType: 'Shuttle');
+
+    _shuttleProvider = TransportProvider(repository: _shuttleRepository);
+
+    _busProvider.addListener(_onBusChanged);
+    _shuttleProvider.addListener(_onShuttleChanged);
+    _busProvider.loadRoutes();
+    _shuttleProvider.loadRoutes();
 
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() {});
     });
+  }
+
+  void _onBusChanged() {
+    if (transportType == 'Bus') _onTransportChanged();
+  }
+
+  void _onShuttleChanged() {
+    if (transportType == 'Shuttle') _onTransportChanged();
   }
 
   void _onTransportChanged() {
@@ -63,8 +83,10 @@ class _TransportScreenState extends State<TransportScreen> {
   @override
   void dispose() {
     _clockTimer?.cancel();
-    _provider.removeListener(_onTransportChanged);
-    _provider.dispose();
+    _busProvider.removeListener(_onBusChanged);
+    _shuttleProvider.removeListener(_onShuttleChanged);
+    _busProvider.dispose();
+    _shuttleProvider.dispose();
     _repository.dispose();
     super.dispose();
   }
@@ -167,21 +189,7 @@ class _TransportScreenState extends State<TransportScreen> {
           ),
           const SizedBox(height: 16),
 
-          if (transportType == 'Shuttle')
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: Column(
-                children: [
-                  Icon(Icons.airport_shuttle, size: 40),
-                  SizedBox(height: 12),
-                  Text(
-                    'Shuttle schedules are currently unavailable.',
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            )
-          else if (_provider.isLoading)
+          if (_provider.isLoading)
             const Padding(
               padding: EdgeInsets.all(32),
               child: Center(child: CircularProgressIndicator()),
@@ -244,10 +252,14 @@ class _TransportScreenState extends State<TransportScreen> {
               ),
             for (final route in matches) _routeCard(context, route),
             const SizedBox(height: 12),
-            const Text(
-              'KM18 schedules are retrieved from a third-party '
-              'transport API. Verify departure times with IETT '
-              'before travelling.',
+            Text(
+              transportType == 'Shuttle'
+                  ? 'Schedules are stored in Firestore and sourced from the official Sabanci '
+                        'University website. Check special departure conditions '
+                        'and current term information before travelling.'
+                  : 'KM18 schedules are retrieved from a third-party '
+                        'transport API. Verify departure times with IETT '
+                        'before travelling.',
               style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
             ),
           ],
@@ -283,7 +295,11 @@ class _TransportScreenState extends State<TransportScreen> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.directions_bus),
+                  Icon(
+                    route.transportType == 'Shuttle'
+                        ? Icons.airport_shuttle
+                        : Icons.directions_bus,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
