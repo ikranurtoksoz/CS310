@@ -5,7 +5,7 @@ import '../models/route_document.dart';
 import '../models/admin_entry.dart';
 import '../models/meal.dart';
 import '../providers/admin_provider.dart';
-import '../providers/user_provider.dart';
+import '../providers/auth_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_widgets.dart';
 
@@ -37,7 +37,7 @@ class _AdminUpdateScreenState extends State<AdminUpdateScreen> {
   Future<void> _submit(AdminEntry entry, String message) async {
     final ok = await context.read<AdminProvider>().save(
       entry,
-      context.read<UserProvider>().profile,
+      context.read<AuthProvider>().appUser,
     );
     if (!mounted) return;
     if (!ok) {
@@ -91,7 +91,7 @@ class _AdminUpdateScreenState extends State<AdminUpdateScreen> {
     if (confirmed != true || !mounted) return;
     final ok = await context.read<AdminProvider>().delete(
       entry.id,
-      context.read<UserProvider>().profile,
+      context.read<AuthProvider>().appUser,
     );
     if (!mounted) return;
     if (ok && _editing?.id == entry.id) _resetForm();
@@ -100,7 +100,7 @@ class _AdminUpdateScreenState extends State<AdminUpdateScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = context.watch<UserProvider>();
+    final user = context.watch<AuthProvider>();
     final editing = _editing;
 
     return Scaffold(
@@ -122,14 +122,14 @@ class _AdminUpdateScreenState extends State<AdminUpdateScreen> {
                       _MenuItemForm(
                         key: ValueKey('menu$_formGeneration'),
                         initial: editing is MenuEntry ? editing : null,
-                        editor: user.profile!.email,
+                        editor: user.email,
                         onSubmit: _submit,
                       ),
                       _TimetableForm(
                         key: ValueKey('time$_formGeneration'),
                         initial: editing is TimetableEntry ? editing : null,
                         routes: context.watch<AdminProvider>().routes,
-                        editor: user.profile!.email,
+                        editor: user.email,
                         onSubmit: _submit,
                       ),
                     ],

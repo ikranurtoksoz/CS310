@@ -1,28 +1,31 @@
-
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 
+import 'firebase_options.dart';
 import 'theme/app_theme.dart';
-import 'screens/splash_screen.dart';
-import 'screens/welcome_screen.dart';
+
+import 'services/auth_repository.dart';
+import 'providers/admin_provider.dart';
+import 'providers/auth_provider.dart';
+import 'services/firestore_admin_repository.dart';
+
+import 'screens/auth_gate.dart';
 import 'screens/login_screen.dart';
 import 'screens/signup_screen.dart';
 import 'screens/forgot_password_screen.dart';
-import 'screens/main_shell.dart';
-import 'providers/admin_provider.dart';
-import 'providers/user_provider.dart';
-import 'services/admin_repository.dart';
-import 'services/user_repository.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
   runApp(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider(create: (_) => AuthProvider(AuthRepository())),
         ChangeNotifierProvider(
-          create: (_) => UserProvider(LocalUserRepository()),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => AdminProvider(LocalAdminRepository()),
+          create: (_) => AdminProvider(FirestoreAdminRepository()),
         ),
       ],
       child: const SurvivorApp(),
@@ -38,31 +41,15 @@ class SurvivorApp extends StatelessWidget {
     return MaterialApp(
       title: 'SUrvivor',
       debugShowCheckedModeBanner: false,
-
-      // Common application theme
       theme: AppTheme.lightTheme,
-
-      // First screen
       initialRoute: '/',
-
-      // Application navigation routes
       routes: {
-        '/': (context) => const SplashScreen(),
-
-        '/welcome': (context) =>
-            const WelcomeScreen(),
-
-        '/login': (context) =>
-            const LoginScreen(),
-
-        '/signup': (context) =>
-            const SignUpScreen(),
-
-        '/forgot-password': (context) =>
-            const ForgotPasswordScreen(),
-
-        '/home': (context) =>
-            const MainShell(),
+        '/': (_) => const AuthGate(),
+        '/welcome': (_) => const AuthGate(),
+        '/login': (_) => const LoginScreen(),
+        '/signup': (_) => const SignUpScreen(),
+        '/forgot-password': (_) => const ForgotPasswordScreen(),
+        '/home': (_) => const AuthGate(),
       },
     );
   }

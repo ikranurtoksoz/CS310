@@ -9,7 +9,7 @@ import '../models/favourite_item.dart';
 import '../models/meal.dart';
 import '../models/route.dart';
 import '../providers/admin_provider.dart';
-import '../providers/user_provider.dart';
+import '../providers/auth_provider.dart';
 import '../services/favorite_service.dart';
 import '../services/favourites_store.dart';
 import '../theme/app_theme.dart';
@@ -191,8 +191,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final admin = context.watch<AdminProvider>();
-    final destination = context.select<UserProvider, String?>(
-      (u) => u.profile?.defaultDestination,
+    final destination = context.select<AuthProvider, String?>(
+      (a) => a.appUser?.defaultDestination,
     );
     final fav = _favouriteRoute(destination ?? 'Kadikoy');
     final km18 = _fromCampus(_km18Key);

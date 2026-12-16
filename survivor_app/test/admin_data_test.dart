@@ -2,10 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:survivor_app/models/admin_entry.dart';
 import 'package:survivor_app/models/meal.dart';
-import 'package:survivor_app/models/user_profile.dart';
+import 'package:survivor_app/models/app_user.dart';
 import 'package:survivor_app/providers/admin_provider.dart';
 import 'package:survivor_app/services/admin_repository.dart';
-import 'package:survivor_app/services/user_repository.dart';
 
 MenuEntry _dish(String name) => MenuEntry(
   id: '1',
@@ -22,7 +21,12 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  const admin = LocalUserRepository.demoAdmin;
+  const admin = AppUser(
+    uid: 'a1',
+    name: 'Admin',
+    email: 'admin@sabanciuniv.edu',
+    role: 'admin',
+  );
 
   Future<AdminProvider> open() async {
     final p = AdminProvider(LocalAdminRepository());
@@ -44,7 +48,7 @@ void main() {
 
   test('a standard user cannot write', () async {
     final p = await open();
-    const user = UserProfile(name: 'U', email: 'u@b.c');
+    const user = AppUser(uid: 'u1', name: 'U', email: 'u@b.c');
     expect(await p.save(_dish('Pide'), user), isFalse);
     expect(p.entries, isEmpty);
   });

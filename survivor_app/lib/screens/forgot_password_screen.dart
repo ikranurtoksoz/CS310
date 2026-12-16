@@ -1,5 +1,7 @@
-
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../providers/auth_provider.dart';
 
 import '../theme/app_theme.dart';
 
@@ -7,12 +9,10 @@ class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
 
   @override
-  State<ForgotPasswordScreen> createState() =>
-      _ForgotPasswordScreenState();
+  State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
 }
 
-class _ForgotPasswordScreenState
-    extends State<ForgotPasswordScreen> {
+class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
 
@@ -24,11 +24,20 @@ class _ForgotPasswordScreenState
     super.dispose();
   }
 
-  void _resetPassword() {
-    if (_formKey.currentState!.validate()) {
-      setState(() {
-        _isSubmitted = true;
-      });
+  Future<void> _resetPassword() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final auth = context.read<AuthProvider>();
+    final success = await auth.resetPassword(_emailController.text.trim());
+
+    if (!mounted) return;
+
+    if (success) {
+      setState(() => _isSubmitted = true);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(auth.errorMessage ?? 'Reset failed')),
+      );
     }
   }
 
@@ -36,23 +45,19 @@ class _ForgotPasswordScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        title: const Text('Forgot Password'),
-      ),
+      appBar: AppBar(title: const Text('Forgot Password')),
       body: GradientBackground(
         child: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: _isSubmitted
-                  ? _buildConfirmation()
-                  : _buildResetForm(),
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: _isSubmitted ? _buildConfirmation() : _buildResetForm(),
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -63,11 +68,7 @@ class _ForgotPasswordScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Icon(
-            Icons.lock_reset,
-            size: 80,
-            color: AppTheme.primaryColor,
-          ),
+          const Icon(Icons.lock_reset, size: 80, color: AppTheme.primaryColor),
           const SizedBox(height: 24),
           Text(
             'Reset Your Password',
@@ -93,9 +94,8 @@ class _ForgotPasswordScreenState
                 return 'Please enter your email';
               }
 
-              if (!RegExp(
-                r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-              ).hasMatch(value.trim())) {
+              if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                  .hasMatch(value.trim())) {
                 return 'Enter a valid email address';
               }
 
@@ -129,9 +129,9 @@ class _ForgotPasswordScreenState
         ),
         const SizedBox(height: 16),
         Text(
-          'This is a demo confirmation for '
-          '${_emailController.text.trim()}. '
-          'No reset email has been sent.',
+          'If an account exists for '
+          '${_emailController.text.trim()}, '
+          'you will receive a password reset email.',
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 32),
