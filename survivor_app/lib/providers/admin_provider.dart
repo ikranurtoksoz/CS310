@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/admin_entry.dart';
+import '../models/route_document.dart';
 import '../models/user_profile.dart';
 import '../services/admin_repository.dart';
 
@@ -13,11 +14,13 @@ class AdminProvider extends ChangeNotifier {
   final AdminRepository _repository;
 
   List<AdminEntry> _entries = [];
+  List<RouteOption> _routes = [];
   bool _loading = true;
   String? _error;
 
   /// Newest edit first.
   List<AdminEntry> get entries => List.unmodifiable(_entries);
+  List<RouteOption> get routes => List.unmodifiable(_routes);
   bool get loading => _loading;
   String? get error => _error;
 
@@ -42,8 +45,10 @@ class AdminProvider extends ChangeNotifier {
   Future<bool> save(AdminEntry entry, UserProfile? editor) =>
       _write(editor, () => _repository.save(entry));
 
-  Future<bool> delete(String id, UserProfile? editor) =>
-      _write(editor, () => _repository.delete(id));
+  Future<bool> delete(String id, UserProfile? editor) => _write(
+    editor,
+    () => _repository.delete(id, updatedBy: editor?.email ?? ''),
+  );
 
   Future<bool> _write(
     UserProfile? editor,
@@ -62,6 +67,7 @@ class AdminProvider extends ChangeNotifier {
   }
 
   Future<void> _refresh() async {
+    _routes = await _repository.fetchRoutes();
     _entries = await _repository.fetchAll()
       ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   }

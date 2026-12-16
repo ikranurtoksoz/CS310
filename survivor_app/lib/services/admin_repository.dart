@@ -2,17 +2,23 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/mock_transport_data.dart';
 import '../models/admin_entry.dart';
+import '../models/route_document.dart';
 
 /// Create / read / update / delete for admin-entered menu and timetable data.
 /// A Firestore implementation replaces the local one after Firebase setup.
 abstract class AdminRepository {
   Future<List<AdminEntry>> fetchAll();
 
+  /// Routes the timetable form can choose from.
+  Future<List<RouteOption>> fetchRoutes();
+
   /// Creates the entry, or replaces the one with the same id.
   Future<void> save(AdminEntry entry);
 
-  Future<void> delete(String id);
+  /// [updatedBy] is the admin's email, recorded on the changed document.
+  Future<void> delete(String id, {String updatedBy = 'unknown'});
 }
 
 class LocalAdminRepository implements AdminRepository {
@@ -34,6 +40,20 @@ class LocalAdminRepository implements AdminRepository {
     return entries;
   }
 
+  /// Demo routes until Firestore `routes` is connected.
+  @override
+  Future<List<RouteOption>> fetchRoutes() async => [
+    for (final r in mockTransportRoutes)
+      if (r.origin == TimetableEntry.campus)
+        RouteOption(
+          id: '',
+          name: r.name,
+          type: r.transportType,
+          origin: r.origin,
+          destination: r.destination,
+        ),
+  ];
+
   @override
   Future<void> save(AdminEntry entry) async {
     final entries = await fetchAll();
@@ -42,7 +62,7 @@ class LocalAdminRepository implements AdminRepository {
   }
 
   @override
-  Future<void> delete(String id) async {
+  Future<void> delete(String id, {String updatedBy = 'unknown'}) async {
     final entries = await fetchAll();
     await _write(entries.where((e) => e.id != id).toList());
   }

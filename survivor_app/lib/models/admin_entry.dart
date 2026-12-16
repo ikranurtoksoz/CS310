@@ -1,4 +1,5 @@
 import 'meal.dart';
+import 'route_document.dart';
 
 /// A record created from the Admin form. Field names follow the planned
 /// Firestore `meals` / `routes` schema.
@@ -99,6 +100,8 @@ class MenuEntry extends AdminEntry {
       '${date.day}.${date.month}.${date.year}';
 }
 
+/// One departure of a route. Stored inside `routes/{routeId}.departures`
+/// (see route_document.dart); the admin form edits one departure at a time.
 class TimetableEntry extends AdminEntry {
   const TimetableEntry({
     required super.id,
@@ -108,18 +111,26 @@ class TimetableEntry extends AdminEntry {
     required this.destination,
     required this.dayType,
     required this.time,
+    required this.outbound,
+    this.routeId = '',
     required super.updatedAt,
     required super.updatedBy,
   });
+
+  static const campus = 'Sabanci University';
+  static const dayTypes = ['Weekday', 'Saturday', 'Sunday'];
 
   final String routeName;
   final String transportType;
   final String origin;
   final String destination;
-  final String dayType;
+  final String dayType; // Weekday | Saturday | Sunday
   final String time; // "HH:mm"
+  final bool outbound; // true: leaves the campus (`out`), false: `back`
+  final String routeId; // routes/{routeId}; empty = look up by name + type
 
-  static final _hhmm = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$');
+  String get dayKey => dayKeys[dayType] ?? 'weekday';
+  String get directionKey => outbound ? 'out' : 'back';
 
   static TimetableEntry? fromMap(Map<String, dynamic> map) {
     final id = _text(map['id']);
@@ -132,17 +143,25 @@ class TimetableEntry extends AdminEntry {
         origin == null ||
         destination == null ||
         time == null ||
-        !_hhmm.hasMatch(time)) {
+        !isValidTime(time)) {
       return null;
     }
+    final day = map['dayType'];
     return TimetableEntry(
       id: id,
       routeName: routeName,
       transportType: _text(map['transportType']) ?? 'Shuttle',
       origin: origin,
       destination: destination,
-      dayType: map['dayType'] == 'Weekend' ? 'Weekend' : 'Weekday',
+      // Old local data used a single "Weekend"; it is read as Saturday.
+      dayType: dayTypes.contains(day)
+          ? day as String
+          : (day == 'Weekend' ? 'Saturday' : 'Weekday'),
       time: time,
+      outbound: map['outbound'] is bool
+          ? map['outbound'] as bool
+          : origin == campus,
+      routeId: _text(map['routeId']) ?? '',
       updatedAt: _time(map['updatedAt']) ?? DateTime(2026),
       updatedBy: _text(map['updatedBy']) ?? 'unknown',
     );
@@ -151,12 +170,14 @@ class TimetableEntry extends AdminEntry {
   @override
   Map<String, dynamic> toMap() => {
     'id': id,
+    'routeId': routeId,
     'routeName': routeName,
     'transportType': transportType,
     'origin': origin,
     'destination': destination,
     'dayType': dayType,
     'time': time,
+    'outbound': outbound,
     'updatedAt': updatedAt.toIso8601String(),
     'updatedBy': updatedBy,
   };

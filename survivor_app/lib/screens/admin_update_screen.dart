@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../data/mock_transport_data.dart';
+import '../models/route_document.dart';
 import '../models/admin_entry.dart';
 import '../models/meal.dart';
 import '../providers/admin_provider.dart';
@@ -128,6 +128,7 @@ class _AdminUpdateScreenState extends State<AdminUpdateScreen> {
                       _TimetableForm(
                         key: ValueKey('time$_formGeneration'),
                         initial: editing is TimetableEntry ? editing : null,
+                        routes: context.watch<AdminProvider>().routes,
                         editor: user.profile!.email,
                         onSubmit: _submit,
                       ),
@@ -476,11 +477,13 @@ class _TimetableForm extends StatefulWidget {
   const _TimetableForm({
     super.key,
     required this.initial,
+    required this.routes,
     required this.editor,
     required this.onSubmit,
   });
 
   final TimetableEntry? initial;
+  final List<RouteOption> routes;
   final String editor;
   final _Submit onSubmit;
 
@@ -489,9 +492,9 @@ class _TimetableForm extends StatefulWidget {
 }
 
 class _TimetableFormState extends State<_TimetableForm> {
-  static const _campus = 'Sabanci University';
+  static const _campus = TimetableEntry.campus;
   static const _directions = ['From Sabancı', 'To Sabancı'];
-  static const _dayTypes = ['Weekday', 'Weekend'];
+  static const _dayTypes = TimetableEntry.dayTypes;
 
   final _formKey = GlobalKey<FormState>();
   final _timeCtrl = TextEditingController();
@@ -500,7 +503,7 @@ class _TimetableFormState extends State<_TimetableForm> {
   String? _dayType;
 
   List<String> get _routeNames =>
-      {for (final r in mockTransportRoutes) r.name}.toList();
+      {for (final r in widget.routes) r.name}.toList();
 
   @override
   void initState() {
@@ -508,7 +511,7 @@ class _TimetableFormState extends State<_TimetableForm> {
     final e = widget.initial;
     if (e == null) return;
     _route = _routeNames.contains(e.routeName) ? e.routeName : null;
-    _direction = _directions[e.origin == _campus ? 0 : 1];
+    _direction = _directions[e.outbound ? 0 : 1];
     _dayType = e.dayType;
     _timeCtrl.text = e.time;
   }
@@ -535,17 +538,17 @@ class _TimetableFormState extends State<_TimetableForm> {
     if (!_formKey.currentState!.validate()) return;
     final outbound = _direction == _directions.first;
     // The route's outbound record tells us its type and far end.
-    final route = mockTransportRoutes.firstWhere(
-      (r) => r.name == _route && r.origin == _campus,
-    );
+    final route = widget.routes.firstWhere((r) => r.name == _route);
     final entry = TimetableEntry(
       id: widget.initial?.id ?? _newId(),
+      routeId: route.id,
       routeName: route.name,
-      transportType: route.transportType,
+      transportType: route.type,
       origin: outbound ? _campus : route.destination,
       destination: outbound ? route.destination : _campus,
       dayType: _dayType!,
       time: _timeCtrl.text,
+      outbound: outbound,
       updatedAt: DateTime.now(),
       updatedBy: widget.editor,
     );
@@ -587,7 +590,7 @@ class _TimetableFormState extends State<_TimetableForm> {
           ),
           _gap(),
           _dropdown(
-            'Day type (Weekday / Weekend)',
+            'Day type (Weekday / Saturday / Sunday)',
             _dayTypes,
             _dayType,
             (v) => _dayType = v,
