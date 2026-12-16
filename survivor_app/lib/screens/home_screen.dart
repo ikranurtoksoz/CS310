@@ -96,13 +96,21 @@ class _HomeScreenState extends State<HomeScreen> {
     return null;
   }
 
+  /// Admin entries use Weekday / Saturday / Sunday; the routes shown here are
+  /// already the ones for today, so match today's admin day type.
+  String get _adminDayType => switch (_now.weekday) {
+    DateTime.saturday => 'Saturday',
+    DateTime.sunday => 'Sunday',
+    _ => 'Weekday',
+  };
+
   /// The route's departure times, including ones added by an admin.
   List<String> _times(TransportRoute route, AdminProvider admin) => {
     ...route.departureTimes,
     for (final e in admin.timetable)
       if (e.routeName == route.name &&
           e.origin == route.origin &&
-          e.dayType == route.dayType)
+          e.dayType == _adminDayType)
         e.time,
   }.toList();
 
