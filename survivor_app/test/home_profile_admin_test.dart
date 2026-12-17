@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:survivor_app/models/app_user.dart';
+import 'package:survivor_app/providers/admin_provider.dart';
 import 'package:survivor_app/providers/auth_provider.dart';
+import 'package:survivor_app/services/admin_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:survivor_app/screens/main_shell.dart';
 import 'package:survivor_app/theme/app_theme.dart';
@@ -13,6 +17,14 @@ class FakeAuthProvider extends ChangeNotifier implements AuthProvider {
 
   @override
   bool get isAdmin => admin;
+
+  @override
+  AppUser? get appUser => AppUser(
+    uid: 'u1',
+    name: name,
+    email: email,
+    role: admin ? 'admin' : 'user',
+  );
 
   @override
   String get name => 'Test Student';
@@ -31,8 +43,15 @@ class FakeAuthProvider extends ChangeNotifier implements AuthProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-Widget _app({bool isAdmin = true}) => ChangeNotifierProvider<AuthProvider>(
-  create: (_) => FakeAuthProvider(isAdmin),
+Widget _app({bool isAdmin = true}) => MultiProvider(
+  providers: [
+    ChangeNotifierProvider<AuthProvider>(
+      create: (_) => FakeAuthProvider(isAdmin),
+    ),
+    ChangeNotifierProvider(
+      create: (_) => AdminProvider(LocalAdminRepository()),
+    ),
+  ],
   child: MaterialApp(
     theme: AppTheme.lightTheme,
     initialRoute: '/home',
@@ -44,6 +63,7 @@ Widget _app({bool isAdmin = true}) => ChangeNotifierProvider<AuthProvider>(
 );
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   testWidgets('Home tab shows greeting, departures and today\'s menus', (
     tester,
   ) async {

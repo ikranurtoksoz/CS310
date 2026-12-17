@@ -37,13 +37,27 @@ service cloud.firestore {
       allow update: if isOwner(uid)
         && request.resource.data.diff(resource.data)
           .affectedKeys().hasOnly([
-            'name', 'defaultDestination', 'notifications'
+            'name', 'defaultDestination', 'notifications', 'favourites'
           ])
+        && (
+          !request.resource.data.diff(resource.data)
+            .affectedKeys().hasAny(['favourites'])
+          || (
+            request.resource.data.favourites is map
+            && request.resource.data.favourites.keys().hasOnly(['routes'])
+            && request.resource.data.favourites.keys().hasAll(['routes'])
+            && request.resource.data.favourites.routes is list
+          )
+        )
         && request.resource.data.name is string
         && request.resource.data.defaultDestination in ['Kadıköy', 'Sabancı']
         && request.resource.data.notifications is bool;
 
       allow delete: if false;
+    }
+
+    match /users/{uid}/favourites/{itemId} {
+      allow read, write: if isOwner(uid);
     }
 
     match /menus/{document=**} {

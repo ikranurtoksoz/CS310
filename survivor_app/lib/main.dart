@@ -6,7 +6,10 @@ import 'firebase_options.dart';
 import 'theme/app_theme.dart';
 
 import 'services/auth_repository.dart';
+import 'providers/admin_provider.dart';
 import 'providers/auth_provider.dart';
+import 'services/firestore_admin_repository.dart';
+import 'services/menu_repository.dart';
 
 import 'screens/auth_gate.dart';
 import 'screens/login_screen.dart';
@@ -17,11 +20,15 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  menuRepository = FirestoreMenuRepository();
 
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider(AuthRepository())),
+        ChangeNotifierProvider(
+          create: (_) => AdminProvider(FirestoreAdminRepository()),
+        ),
       ],
       child: const SurvivorApp(),
     ),
