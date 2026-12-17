@@ -21,7 +21,7 @@ class _MenusScreenState extends State<MenusScreen>
   late final TabController _tabs =
       TabController(length: DiningLocation.values.length, vsync: this);
   DateTime _date = DateUtils.dateOnly(DateTime.now());
-  String _slot = 'Tümü';
+  String _slot = 'All';
   String _query = '';
   final Stream<bool> _online =
       ConnectivityService.instance.onlineChanges.distinct();
@@ -43,7 +43,7 @@ class _MenusScreenState extends State<MenusScreen>
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: const Text('Yemek Menüleri'),
+        title: const Text('Dining Menus'),
         flexibleSpace: Container(
           decoration: const BoxDecoration(gradient: AppTheme.headerGradient),
         ),
@@ -59,7 +59,7 @@ class _MenusScreenState extends State<MenusScreen>
           ),
           IconButton(
             icon: const Icon(Icons.search),
-            tooltip: 'Yemek ara',
+            tooltip: 'Search meals',
             onPressed: () async {
               final r = await showSearch<String?>(
                   context: context, delegate: _MealSearchDelegate());
@@ -108,7 +108,7 @@ class _OfflineChip extends StatelessWidget {
         children: [
           Icon(Icons.cloud_off_rounded, size: 14, color: Colors.white),
           SizedBox(width: 4),
-          Text('Çevrimdışı',
+          Text('Offline',
               style: TextStyle(
                   fontSize: 12,
                   color: Colors.white,
@@ -144,21 +144,21 @@ class _LocationMenu extends StatefulWidget {
 
 class _LocationMenuState extends State<_LocationMenu> {
   static const _order = [
-    'Çorba',
-    'Kahvaltı',
-    'Ana Yemek',
+    'Soup',
+    'Breakfast',
+    'Main Course',
     'Pide',
-    'Makarna',
+    'Pasta',
     'Burger',
-    'Dürüm',
-    'Tavuk',
-    'Et',
-    'Atıştırmalık',
-    'Tost',
-    'Yan Yemek',
-    'Salata',
-    'Tatlı',
-    'İçecek',
+    'Wrap',
+    'Chicken',
+    'Meat',
+    'Snack',
+    'Toast',
+    'Side Dish',
+    'Salad',
+    'Dessert',
+    'Beverage',
   ];
 
   // Kept in state so filter or favourite changes do not resubscribe.
@@ -194,7 +194,7 @@ class _LocationMenuState extends State<_LocationMenu> {
         final loading = !snap.hasData && !snap.hasError;
         final meals = (snap.data ?? const <Meal>[])
             .where((m) => q.isEmpty || m.name.toLowerCase().contains(q))
-            .where((m) => slot == 'Tümü' || m.slot == null || m.slot == slot)
+            .where((m) => slot == 'All' || m.slot == null || m.slot == slot)
             .toList();
 
         final categories = <String>[];
@@ -225,7 +225,7 @@ class _LocationMenuState extends State<_LocationMenu> {
                   ),
                   if (snap.hasData)
                     Text(
-                      '${meals.length} ürün',
+                      '${meals.length} items',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: cs.onSurfaceVariant,
                       ),
@@ -236,7 +236,7 @@ class _LocationMenuState extends State<_LocationMenu> {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    for (final v in ['Tümü', 'Öğle', 'Akşam'])
+                    for (final v in ['All', 'Lunch', 'Dinner'])
                       Padding(
                         padding: const EdgeInsets.only(right: 6),
                         child: ChoiceChip(
@@ -255,7 +255,7 @@ class _LocationMenuState extends State<_LocationMenu> {
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: InputChip(
-                      label: Text('Arama: $query'),
+                      label: Text('Search: $query'),
                       onDeleted: widget.onClearQuery,
                     ),
                   ),
@@ -278,18 +278,18 @@ class _LocationMenuState extends State<_LocationMenu> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Menü yüklenemedi',
+                        "Couldn't load the menu",
                         style: theme.textTheme.titleMedium,
                       ),
                       Text(
-                        'Bağlantını kontrol edip tekrar dene.',
+                        'Check your connection and try again.',
                         style: theme.textTheme.bodySmall,
                       ),
                       const SizedBox(height: 12),
                       FilledButton.icon(
                         onPressed: _retry,
                         icon: const Icon(Icons.refresh_rounded),
-                        label: const Text('Tekrar dene'),
+                        label: const Text('Try again'),
                       ),
                     ],
                   ),
@@ -302,11 +302,11 @@ class _LocationMenuState extends State<_LocationMenu> {
                       Icon(Icons.no_meals, size: 48, color: cs.outline),
                       const SizedBox(height: 8),
                       Text(
-                        'Yemek bulunamadı',
+                        'No meals found',
                         style: theme.textTheme.titleMedium,
                       ),
                       Text(
-                        'Başka bir gün seç veya aramayı temizle.',
+                        'Pick another day or clear the search.',
                         style: theme.textTheme.bodySmall,
                       ),
                     ],
@@ -338,8 +338,8 @@ class _LocationMenuState extends State<_LocationMenu> {
                               behavior: SnackBarBehavior.floating,
                               content: Text(
                                 added
-                                    ? '${meal.name} favorilere eklendi'
-                                    : '${meal.name} favorilerden çıkarıldı',
+                                    ? '${meal.name} added to favourites'
+                                    : '${meal.name} removed from favourites',
                               ),
                               duration: const Duration(seconds: 2),
                             ),
@@ -350,7 +350,7 @@ class _LocationMenuState extends State<_LocationMenu> {
               const SizedBox(height: 16),
               Center(
                 child: Text(
-                  'Son güncelleme (admin) · 08:10',
+                  'Last updated (admin) · 08:10',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: cs.onSurfaceVariant,
                   ),
@@ -369,10 +369,10 @@ class _DateStrip extends StatelessWidget {
   final DateTime date;
   final ValueChanged<DateTime> onDate;
 
-  static const _days = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+  static const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   static const _months = [
-    'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz',
-    'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık',
+    'January', 'February', 'March', 'April', 'May', 'June', 'July',
+    'August', 'September', 'October', 'November', 'December',
   ];
 
   @override
@@ -414,7 +414,7 @@ class _DateStrip extends StatelessWidget {
               ),
               if (!DateUtils.isSameDay(date, today))
                 TextButton(
-                    onPressed: () => onDate(today), child: const Text('Bugün')),
+                    onPressed: () => onDate(today), child: const Text('Today')),
               IconButton(
                 icon: const Icon(Icons.chevron_right),
                 onPressed: () => onDate(date.add(const Duration(days: 7))),
@@ -516,7 +516,7 @@ class _MealSearchDelegate extends SearchDelegate<String?> {
       stream: menuRepository.watchAll(),
       builder: (context, snap) {
         if (snap.hasError) {
-          return const Center(child: Text('Yemekler yüklenemedi'));
+          return const Center(child: Text("Couldn't load meals"));
         }
         if (!snap.hasData) {
           return const Center(child: CircularProgressIndicator());

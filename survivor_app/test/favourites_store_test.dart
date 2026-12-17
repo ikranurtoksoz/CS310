@@ -9,8 +9,8 @@ import 'package:survivor_app/services/favourites_store.dart';
 
 const _soup = Meal(
   id: 'soup',
-  name: 'Mercimek',
-  category: 'Çorba',
+  name: 'Lentil soup',
+  category: 'Soup',
   location: DiningLocation.yemekhane,
 );
 
@@ -57,9 +57,9 @@ class _FakeRemote implements FavouritesRemote {
 const _remoteSoup = FavouriteItem(
   id: 'meal:soup',
   kind: FavouriteKind.meal,
-  title: 'Mercimek · Yemekhane',
-  subtitle: 'Bugün var!',
-  category: 'Çorba',
+  title: 'Lentil soup · Yemekhane',
+  subtitle: 'Available today!',
+  category: 'Soup',
 );
 
 Future<List<dynamic>> _saved() async {
@@ -92,8 +92,8 @@ void main() {
     expect(store.toggleMeal(_soup), isTrue);
     expect(store.isMealFavourite(_soup), isTrue);
     expect(store.meals.single.id, FavouritesStore.mealId(_soup));
-    expect(store.meals.single.title, 'Mercimek · Yemekhane');
-    expect(store.meals.single.category, 'Çorba');
+    expect(store.meals.single.title, 'Lentil soup · Yemekhane');
+    expect(store.meals.single.category, 'Soup');
 
     expect(store.toggleMeal(_soup), isFalse);
     expect(store.isMealFavourite(_soup), isFalse);
@@ -128,8 +128,8 @@ void main() {
     final restored = store.meals.single;
     expect(restored.id, 'meal:soup');
     expect(restored.kind, FavouriteKind.meal);
-    expect(restored.title, 'Mercimek · Yemekhane');
-    expect(restored.category, 'Çorba');
+    expect(restored.title, 'Lentil soup · Yemekhane');
+    expect(restored.category, 'Soup');
     expect(store.routes, isEmpty);
   });
 
@@ -146,10 +146,10 @@ void main() {
     final item = FavouriteItem(
       id: 'meal:soup',
       kind: FavouriteKind.meal,
-      title: 'Mercimek · Yemekhane',
-      subtitle: 'Bugün var!',
+      title: 'Lentil soup · Yemekhane',
+      subtitle: 'Available today!',
       highlight: true,
-      category: 'Çorba',
+      category: 'Soup',
     );
     SharedPreferences.setMockInitialValues({
       FavouritesStore.storageKey: jsonEncode([item.toJson()]),
@@ -163,7 +163,7 @@ void main() {
   test('a meal added before loading does not overwrite saved ones', () async {
     const pide = Meal(
       id: 'pide',
-      name: 'Kıymalı pide',
+      name: 'Minced-meat pide',
       category: 'Pide',
       location: DiningLocation.piazza,
     );
@@ -172,8 +172,8 @@ void main() {
         const FavouriteItem(
           id: 'meal:soup',
           kind: FavouriteKind.meal,
-          title: 'Mercimek · Yemekhane',
-          subtitle: 'Bugün var!',
+          title: 'Lentil soup · Yemekhane',
+          subtitle: 'Available today!',
         ).toJson(),
       ]),
     });

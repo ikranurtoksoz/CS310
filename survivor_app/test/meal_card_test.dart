@@ -7,8 +7,8 @@ import 'package:survivor_app/widgets/meal_card.dart';
 // Ids not listed in meal_wiki_titles.dart, so no Wikipedia lookup happens.
 const _meal = Meal(
   id: 'test_meal',
-  name: 'Test köfte',
-  category: 'Ana Yemek',
+  name: 'Test meatballs',
+  category: 'Main Course',
   location: DiningLocation.kucukev,
   priceTl: 120,
   kcal: 350,
@@ -27,7 +27,7 @@ void main() {
       onToggleFavourite: () {},
     )));
 
-    expect(find.text('Test köfte'), findsOneWidget);
+    expect(find.text('Test meatballs'), findsOneWidget);
     expect(find.text('120 TL'), findsOneWidget);
     expect(find.text('350 kcal'), findsOneWidget);
   });
@@ -41,7 +41,7 @@ void main() {
     )));
 
     expect(find.byIcon(Icons.favorite_outline_rounded), findsOneWidget);
-    await tester.tap(find.byTooltip('Favorilere ekle'));
+    await tester.tap(find.byTooltip('Add to favourites'));
     expect(taps, 1);
   });
 
@@ -53,7 +53,7 @@ void main() {
     )));
 
     expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
-    expect(find.byTooltip('Favorilerden çıkar'), findsOneWidget);
+    expect(find.byTooltip('Remove from favourites'), findsOneWidget);
   });
 
   testWidgets('shows the category tile when there is no image', (tester) async {
@@ -72,8 +72,8 @@ void main() {
     // Widget tests answer every HTTP request with status 400.
     const meal = Meal(
       id: 'test_meal_img',
-      name: 'Görselli yemek',
-      category: 'Tatlı',
+      name: 'Meal with image',
+      category: 'Dessert',
       location: DiningLocation.piazza,
       imageUrl: 'https://example.invalid/meal.jpg',
     );

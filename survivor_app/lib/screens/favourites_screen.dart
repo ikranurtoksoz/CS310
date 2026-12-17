@@ -20,7 +20,7 @@ class FavouritesScreen extends StatelessWidget {
     store.ensureLoaded();
     return Scaffold(
       backgroundColor: Colors.transparent,
-      appBar: AppBar(title: const Text('Favoriler')),
+      appBar: AppBar(title: const Text('Favourites')),
       body: StreamBuilder<List<Meal>>(
         stream: menuRepository.watchAll(),
         builder: (context, menu) => ListenableBuilder(
@@ -40,14 +40,14 @@ class FavouritesScreen extends StatelessWidget {
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
-                _SectionHeader('Rotalar', routes.length),
+                _SectionHeader('Routes', routes.length),
                 if (routes.isEmpty)
-                  const _EmptyHint('Bir rotada kalbe dokunarak kaydet.'),
+                  const _EmptyHint('Tap the heart on a route to save it.'),
                 for (final r in routes) _RouteCard(route: r),
                 const SizedBox(height: 16),
-                _SectionHeader('Yemekler', meals.length),
+                _SectionHeader('Meals', meals.length),
                 if (meals.isEmpty)
-                  const _EmptyHint('Menüler ekranında bir yemeği favorile.'),
+                  const _EmptyHint('Favourite a meal on the Menus screen.'),
                 for (final m in meals)
                   _FavouriteCard(item: m, meal: mealsById[m.id]),
                 const SizedBox(height: 24),
@@ -100,7 +100,7 @@ class _FavouriteCard extends StatelessWidget {
     final servedToday = meal?.servedOn(DateTime.now());
     final subtitle = servedToday == null
         ? item.subtitle
-        : (servedToday ? 'Bugün var!' : 'Bugün yok');
+        : (servedToday ? 'Available today!' : 'Not today');
     final highlight = servedToday ?? item.highlight;
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 6),
@@ -112,7 +112,7 @@ class _FavouriteCard extends StatelessWidget {
                     color: theme.colorScheme.onPrimaryContainer))
             : ClipRRect(
                 borderRadius: BorderRadius.circular(8),
-                child: CategoryTile(category: item.category ?? 'Main', size: 48)),
+                child: CategoryTile(category: item.category ?? 'Main Course', size: 48)),
         title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(
           subtitle,
@@ -123,16 +123,16 @@ class _FavouriteCard extends StatelessWidget {
               : null,
         ),
         trailing: IconButton(
-          tooltip: 'Kaldır',
+          tooltip: 'Remove',
           icon: const Icon(Icons.close),
             onPressed: () {
             store.remove(item.id);
             ScaffoldMessenger.of(context)
               ..hideCurrentSnackBar()
               ..showSnackBar(SnackBar(
-                content: Text('${item.title} kaldırıldı'),
+                content: Text('${item.title} removed'),
                 action: SnackBarAction(
-                  label: 'Geri al',
+                  label: 'Undo',
                   onPressed: () => store.add(item),
                 ),
               ));
@@ -156,7 +156,7 @@ class _OfflineNote extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
-        'Cihazda saklanır – çevrimdışı çalışır;\ngiriş yapınca hesabınla eşitlenir.',
+        'Stored on your device – works offline;\nsynced to your account when you sign in.',
         textAlign: TextAlign.center,
         style: theme.textTheme.bodySmall,
       ),
@@ -186,16 +186,16 @@ class _RouteCard extends StatelessWidget {
           MaterialPageRoute(builder: (_) => RouteDetailScreen(route: route)),
         ),
         trailing: IconButton(
-          tooltip: 'Kaldır',
+          tooltip: 'Remove',
           icon: const Icon(Icons.close),
           onPressed: () {
             FavoriteService.toggleFavorite(route.routeKey);
             ScaffoldMessenger.of(context)
               ..hideCurrentSnackBar()
               ..showSnackBar(SnackBar(
-                content: Text('${route.name} kaldırıldı'),
+                content: Text('${route.name} removed'),
                 action: SnackBarAction(
-                  label: 'Geri al',
+                  label: 'Undo',
                   onPressed: () => FavoriteService.toggleFavorite(route.routeKey),
                 ),
               ));
