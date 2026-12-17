@@ -1,0 +1,175 @@
+{
+  "campus-shuttle": {
+    "name": "Campus Shuttle",
+    "type": "Shuttle",
+    "origin": "Sabanci University",
+    "destination": "Kadikoy",
+    "studentFare": 45.0,
+    "fullFare": 60.0,
+    "departures": {
+      "weekday": {
+        "out": [
+          "07:30",
+          "08:30",
+          "09:30",
+          "12:00",
+          "16:30",
+          "19:00"
+        ],
+        "back": [
+          "08:30",
+          "10:00",
+          "13:00",
+          "17:30",
+          "20:00"
+        ]
+      },
+      "weekend": {
+        "out": [
+          "10:00",
+          "13:00",
+          "16:00",
+          "19:00"
+        ],
+        "back": [
+          "11:00",
+          "14:00",
+          "17:00",
+          "20:00"
+        ]
+      }
+    }
+  },
+  "kurtkoy-shuttle": {
+    "name": "Kurtkoy Shuttle",
+    "type": "Shuttle",
+    "origin": "Sabanci University",
+    "destination": "Kurtkoy",
+    "studentFare": 45.0,
+    "fullFare": 60.0,
+    "departures": {
+      "weekday": {
+        "out": [
+          "07:45",
+          "09:15",
+          "11:15",
+          "14:30",
+          "17:00",
+          "20:00"
+        ],
+        "back": [
+          "08:15",
+          "10:00",
+          "12:00",
+          "15:15",
+          "18:00",
+          "21:00"
+        ]
+      },
+      "weekend": {
+        "out": [
+          "09:00",
+          "12:00",
+          "15:00",
+          "18:00"
+        ],
+        "back": [
+          "09:45",
+          "12:45",
+          "15:45",
+          "18:45"
+        ]
+      }
+    }
+  },
+  "pendik-connection": {
+    "name": "Pendik Connection",
+    "type": "Shuttle",
+    "origin": "Sabanci University",
+    "destination": "Pendik",
+    "studentFare": 45.0,
+    "fullFare": 60.0,
+    "departures": {
+      "weekday": {
+        "out": [
+          "08:00",
+          "10:30",
+          "13:30",
+          "16:00",
+          "18:30"
+        ],
+        "back": [
+          "08:45",
+          "11:15",
+          "14:15",
+          "16:45",
+          "19:15"
+        ]
+      },
+      "weekend": {
+        "out": [
+          "10:00",
+          "13:00",
+          "16:00",
+          "19:00"
+        ],
+        "back": [
+          "10:45",
+          "13:45",
+          "16:45",
+          "19:45"
+        ]
+      }
+    }
+  },
+  "km18": {
+    "name": "KM18",
+    "type": "Bus",
+    "origin": "Sabanci University",
+    "destination": "Kartal",
+    "studentFare": 45.0,
+    "fullFare": 60.0,
+    "departures": {
+      "weekday": {
+        "out": [
+          "06:45",
+          "07:45",
+          "08:45",
+          "09:45",
+          "11:45",
+          "14:15",
+          "16:15",
+          "18:15",
+          "20:15"
+        ],
+        "back": [
+          "07:15",
+          "08:15",
+          "09:15",
+          "10:15",
+          "12:15",
+          "14:45",
+          "17:00",
+          "19:00",
+          "21:00"
+        ]
+      },
+      "weekend": {
+        "out": [
+          "08:00",
+          "10:00",
+          "12:00",
+          "15:00",
+          "18:00"
+        ],
+        "back": [
+          "08:30",
+          "10:30",
+          "12:30",
+          "15:30",
+          "18:30"
+        ]
+      }
+    }
+  }
+}

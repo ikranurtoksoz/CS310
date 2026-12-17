@@ -3,31 +3,35 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../data/mock_meals.dart';
-import '../data/mock_transport_data.dart';
 import '../models/favourite_item.dart';
 import '../models/meal.dart';
 import '../models/route.dart';
 import '../providers/admin_provider.dart';
 import '../providers/auth_provider.dart';
+import '../providers/transport_provider.dart';
+import '../providers/transport_state.dart';
 import '../services/favorite_service.dart';
 import '../services/favourites_store.dart';
+import '../services/menu_repository.dart';
 import '../theme/app_theme.dart';
 import '../utils/departures.dart';
+import '../utils/transport_day.dart';
 import '../widgets/app_widgets.dart';
 import 'route_detail_screen.dart';
 
 /// Landing tab: next departures for the favourite route and KM18, plus
-/// today's menus: shared mock data plus the records added by admins.
+/// today's menus, from the shared transport state and Firestore.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
     required this.userName,
+    required this.transportState,
     required this.onSeeAllDepartures,
     required this.onSeeFullMenus,
   });
 
   final String userName;
+  final TransportState transportState;
   final VoidCallback onSeeAllDepartures;
   final VoidCallback onSeeFullMenus;
 
@@ -43,6 +47,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _reminderOn = false;
   DateTime _now = DateTime.now();
   Timer? _ticker;
+  final Stream<List<Meal>> _meals = menuRepository.watchAll();
 
   @override
   void initState() {
@@ -64,17 +69,24 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  String get _dayType =>
-      _now.weekday >= DateTime.saturday ? 'Weekend' : 'Weekday';
+  /// Routes running today: KM18 from the IETT API, shuttles from Firestore
+  /// (which already include the admin's edits).
+  List<TransportRoute> get _todayRoutes => [
+    for (final r in [
+      ...widget.transportState.shuttle.routes,
+      ...widget.transportState.bus.routes,
+    ])
+      if (TransportDay.isToday(r.dayType, now: _now)) r,
+  ];
+
+  /// "Kadıköy" and "Kadikoy" are the same place.
+  static String _plain(String s) =>
+      s.toLowerCase().replaceAll('ı', 'i').replaceAll('ö', 'o');
 
   /// Today's route leaving the campus for [routeKey], if any.
   TransportRoute? _fromCampus(String routeKey) {
-    for (final r in mockTransportRoutes) {
-      if (r.routeKey == routeKey &&
-          r.origin == _campus &&
-          r.dayType == _dayType) {
-        return r;
-      }
+    for (final r in _todayRoutes) {
+      if (r.routeKey == routeKey && r.origin == _campus) return r;
     }
     return null;
   }
@@ -86,33 +98,32 @@ class _HomeScreenState extends State<HomeScreen> {
       final r = _fromCampus(key);
       if (r != null) return r;
     }
-    for (final r in mockTransportRoutes) {
-      if (r.origin == _campus &&
-          r.destination == destination &&
-          r.dayType == _dayType) {
+    for (final r in _todayRoutes) {
+      if (r.origin == _campus && _plain(r.destination) == _plain(destination)) {
         return r;
       }
     }
     return null;
   }
 
-  /// Admin entries use Weekday / Saturday / Sunday; the routes shown here are
-  /// already the ones for today, so match today's admin day type.
-  String get _adminDayType => switch (_now.weekday) {
-    DateTime.saturday => 'Saturday',
-    DateTime.sunday => 'Sunday',
-    _ => 'Weekday',
-  };
+  TransportProvider _providerOf(TransportRoute r) => r.transportType == 'Bus'
+      ? widget.transportState.bus
+      : widget.transportState.shuttle;
 
-  /// The route's departure times, including ones added by an admin.
-  List<String> _times(TransportRoute route, AdminProvider admin) => {
-    ...route.departureTimes,
-    for (final e in admin.timetable)
-      if (e.routeName == route.name &&
-          e.origin == route.origin &&
-          e.dayType == _adminDayType)
-        e.time,
-  }.toList();
+  /// KM18 card body: loading, error with retry, or the next departures.
+  Widget _km18Line(TransportRoute? route) {
+    final bus = widget.transportState.bus;
+    if (bus.isLoading) return const Text('Loading departures…');
+    if (bus.hasError) {
+      return InkWell(
+        onTap: bus.refresh,
+        child: Text('${bus.error} Tap to retry.'),
+      );
+    }
+    return route == null
+        ? const Text('No departures today')
+        : _countdown(route.departureTimes);
+  }
 
   void _onFavouritesChanged() {
     if (mounted) setState(() {});
@@ -173,9 +184,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _openRoute(TransportRoute r) =>
-      Navigator.of(context)
-          .push(MaterialPageRoute(builder: (_) => RouteDetailScreen(route: r)));
+  void _openRoute(TransportRoute r) => Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => RouteDetailScreen(route: r, provider: _providerOf(r)),
+    ),
+  );
 
   Widget _countdown(List<String> times) => Text(
     _nextLine(times),
@@ -197,7 +210,18 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([
+      widget.transportState.bus,
+      widget.transportState.shuttle,
+    ]),
+    builder: (context, _) => StreamBuilder<List<Meal>>(
+      stream: _meals,
+      builder: (context, snapshot) => _page(context, snapshot.data ?? const []),
+    ),
+  );
+
+  Widget _page(BuildContext context, List<Meal> meals) {
     final admin = context.watch<AdminProvider>();
     final destination = context.select<AuthProvider, String?>(
       (a) => a.appUser?.defaultDestination,
@@ -205,12 +229,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final fav = _favouriteRoute(destination ?? 'Kadikoy');
     final km18 = _fromCampus(_km18Key);
 
-    final todays = [
-      // Admin entries first so a new dish is visible in the summary.
-      for (final e in admin.menus)
-        if (e.isOn(_now)) e.toMeal(),
-      ...mockMeals.where((m) => m.servedOn(_now)),
-    ];
+    final todays = meals
+        .where((m) => m.servedToday && m.servedOn(_now))
+        .toList();
     final byLocation = {
       for (final loc in DiningLocation.values)
         loc: todays.where((m) => m.location == loc).toList(),
@@ -267,7 +288,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         onTap: () {
                           setState(() => _reminderOn = !_reminderOn);
                           final next = nextDepartures(
-                            _times(fav, admin),
+                            fav.departureTimes,
                             _now,
                             count: 1,
                           );
@@ -298,28 +319,24 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  _countdown(_times(fav, admin)),
+                  _countdown(fav.departureTimes),
                 ],
               ),
             ),
-          if (km18 != null)
-            InfoCard(
-              onTap: widget.onSeeAllDepartures,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'KM18 · FROM SABANCI',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: AppTheme.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  _countdown(_times(km18, admin)),
-                ],
-              ),
+          InfoCard(
+            onTap: widget.onSeeAllDepartures,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'KM18 · FROM SABANCI',
+                  style: TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+                ),
+                const SizedBox(height: 4),
+                _km18Line(km18),
+              ],
             ),
+          ),
           const SizedBox(height: 8),
           const Text(
             'Today at campus',

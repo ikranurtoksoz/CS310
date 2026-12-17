@@ -1,25 +1,25 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/admin_entry.dart';
+import '../models/menu_document.dart';
 import '../models/route_document.dart';
 import 'admin_repository.dart';
 
-/// Admin CRUD for timetable entries, stored in the `routes` collection:
+/// Admin CRUD for both collections:
 ///
+///   menus/{mealId}  one document per dish (see menu_document.dart)
 ///   routes/{routeId}.departures.{weekday|saturday|sunday}.{out|back} = [HH:mm]
 ///
-/// The admin form edits one departure at a time, so each operation changes a
-/// single time inside that array (fares and other fields are left untouched).
-/// Menu entries are not part of the routes schema; they go to [menus].
+/// The timetable form edits one departure at a time, so each operation changes
+/// a single time inside that array (fares and other fields are left untouched).
 class FirestoreAdminRepository implements AdminRepository {
-  FirestoreAdminRepository({
-    FirebaseFirestore? firestore,
-    AdminRepository? menus,
-  }) : _db = firestore ?? FirebaseFirestore.instance,
-       _menus = menus ?? LocalAdminRepository();
+  FirestoreAdminRepository({FirebaseFirestore? firestore})
+    : _db = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _db;
-  final AdminRepository _menus;
+
+  CollectionReference<Map<String, dynamic>> get _menus =>
+      _db.collection('menus');
 
   CollectionReference<Map<String, dynamic>> get _routes =>
       _db.collection('routes');
@@ -27,7 +27,12 @@ class FirestoreAdminRepository implements AdminRepository {
   @override
   Future<List<AdminEntry>> fetchAll() async {
     final snap = await _routes.get();
-    final entries = <AdminEntry>[...await _menus.fetchAll()];
+    final entries = <AdminEntry>[];
+    final now = DateTime.now();
+    for (final doc in (await _menus.get()).docs) {
+      final menu = menuFromDoc(doc.id, doc.data(), now);
+      if (menu != null) entries.add(menu);
+    }
     for (final doc in snap.docs) {
       final route = RouteDocument.fromMap(doc.id, doc.data());
       if (route == null) continue;
@@ -50,6 +55,8 @@ class FirestoreAdminRepository implements AdminRepository {
           type: r.type,
           origin: r.origin,
           destination: r.destination,
+          studentFare: r.studentFare,
+          fullFare: r.fullFare,
         ),
       );
     }
@@ -59,19 +66,32 @@ class FirestoreAdminRepository implements AdminRepository {
 
   @override
   Future<void> save(AdminEntry entry) {
-    if (entry is! TimetableEntry) return _menus.save(entry);
-    return _saveTimetable(entry);
+    return switch (entry) {
+      MenuEntry() => _saveMenu(entry),
+      TimetableEntry() => _saveTimetable(entry),
+    };
   }
 
   @override
   Future<void> delete(String id, {String updatedBy = 'unknown'}) {
     final slot = TimeSlot.tryParse(id);
-    if (slot == null) return _menus.delete(id, updatedBy: updatedBy);
+    if (slot == null) return _menus.doc(id).delete();
     return _db.runTransaction((tx) async {
       final ref = _routes.doc(slot.routeId);
       final route = await _read(tx, ref);
       if (route == null) return; // already gone
       _write(tx, ref, route.withoutTime(slot), updatedBy: updatedBy);
+    });
+  }
+
+  Future<void> _saveMenu(MenuEntry e) {
+    final ref = _menus.doc(e.id);
+    return _db.runTransaction((tx) async {
+      final existing = (await tx.get(ref)).data();
+      tx.set(ref, {
+        ...menuToDoc(e, existing),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
     });
   }
 

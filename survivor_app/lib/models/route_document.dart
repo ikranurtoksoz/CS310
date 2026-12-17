@@ -213,8 +213,12 @@ class RouteOption {
     required this.type,
     required this.origin,
     required this.destination,
+    this.studentFare,
+    this.fullFare,
   });
 
+  final double? studentFare;
+  final double? fullFare;
   final String id; // routes/{routeId}; empty = look up by name + type
   final String name;
   final String type;
