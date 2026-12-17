@@ -1,4 +1,4 @@
-// Seeds the Firestore `meals` collection from `mockMeals`.
+// Seeds the Firestore `menus` collection from `mockMeals`.
 //
 // REQUIRES FIREBASE CONFIG: this script calls Firebase.initializeApp(), which
 // only succeeds once the project has its Firebase configuration
@@ -19,7 +19,7 @@ import 'package:survivor_app/data/mock_meals.dart';
 import 'package:survivor_app/models/meal.dart';
 import 'package:survivor_app/services/menu_repository.dart';
 
-/// Writes [meals] to the `meals` collection in a single batch.
+/// Writes [meals] to the `menus` collection in a single batch.
 Future<void> seedMeals(FirebaseFirestore db, {List<Meal> meals = mockMeals}) {
   final batch = db.batch();
   final collection = db.collection(FirestoreMenuRepository.collection);

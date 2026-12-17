@@ -31,13 +31,13 @@ class MockMenuRepository implements MenuRepository {
   Stream<List<Meal>> watchAll() => Stream.value(List.of(_meals));
 }
 
-/// Repository reading the Firestore `meals` collection.
+/// Repository reading the Firestore `menus` collection.
 ///
 /// Requires Firebase to be initialised before [watch] is first called.
 class FirestoreMenuRepository implements MenuRepository {
   FirestoreMenuRepository({this.firestore});
 
-  static const collection = 'meals';
+  static const collection = 'menus';
 
   /// Injected instance (for tests); defaults to [FirebaseFirestore.instance].
   final FirebaseFirestore? firestore;

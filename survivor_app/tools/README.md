@@ -4,7 +4,7 @@ Developer scripts that are not part of the app build.
 
 | Script | Purpose |
 | --- | --- |
-| `seed_meals.dart` | Writes the mock dining menu (`lib/data/mock_meals.dart`) to the Firestore `meals` collection. |
+| `seed_meals.dart` | Writes the mock dining menu (`lib/data/mock_meals.dart`) to the Firestore `menus` collection. |
 
 ## seed_meals.dart
 
