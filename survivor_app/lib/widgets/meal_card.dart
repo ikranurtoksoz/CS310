@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
 import '../models/meal.dart';
-import 'meal_thumb.dart';
 
 class MealCard extends StatelessWidget {
   const MealCard({
@@ -17,8 +16,6 @@ class MealCard extends StatelessWidget {
   final bool isFavourite;
   final VoidCallback onToggleFavourite;
 
-  static const placeholder = 'assets/images/meal_placeholder.png';
-
   Color _kcalColor(int kcal) {
     if (kcal < 200) return AppTheme.success;
     if (kcal < 400) return AppTheme.primaryColor;
@@ -31,7 +28,7 @@ class MealCard extends StatelessWidget {
     final cs = theme.colorScheme;
     final priceText = meal.priceTl != null
         ? '${meal.priceTl!.toStringAsFixed(0)} TL'
-        : (meal.location == DiningLocation.yemekhane ? 'Fiks menü' : null);
+        : (meal.location == DiningLocation.yemekhane ? 'Fixed menu' : null);
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 6),
@@ -81,8 +78,8 @@ class MealCard extends StatelessWidget {
                             child: IconButton(
                               padding: EdgeInsets.zero,
                               tooltip: isFavourite
-                                  ? 'Favorilerden çıkar'
-                                  : 'Favorilere ekle',
+                                  ? 'Remove from favourites'
+                                  : 'Add to favourites',
                               icon: Icon(
                                 isFavourite
                                     ? Icons.favorite_rounded
@@ -117,14 +114,14 @@ class MealCard extends StatelessWidget {
                               children: [
                                 if (meal.slot != null)
                                   _Tag(meal.slot!,
-                                      icon: meal.slot == 'Öğle'
+                                      icon: meal.slot == 'Lunch'
                                           ? Icons.wb_sunny_outlined
                                           : Icons.nightlight_outlined),
                                 if (meal.kcal != null)
                                   _Tag('${meal.kcal} kcal',
                                       color: _kcalColor(meal.kcal!)),
                                 if (!meal.servedToday)
-                                  const _Tag('Bugün yok', color: AppTheme.textSecondary),
+                                  const _Tag('Not today', color: AppTheme.textSecondary),
                               ],
                             ),
                           ),
@@ -155,8 +152,7 @@ class MealCard extends StatelessWidget {
 
 /// Left tile of a [MealCard].
 ///
-/// Uses [Meal.imageUrl] when set. Without it, or if it fails to load, falls
-/// back to [MealThumb] (Wikipedia thumbnail, then [CategoryTile]).
+/// Always a category icon tile — no meal photos are used.
 class _MealImage extends StatelessWidget {
   const _MealImage({required this.meal});
 
@@ -164,30 +160,8 @@ class _MealImage extends StatelessWidget {
   static const double size = 96;
 
   @override
-  Widget build(BuildContext context) {
-    final url = meal.imageUrl;
-    final fallback = MealThumb(meal: meal, size: size);
-    if (url == null) return fallback;
-
-    return SizedBox(
-      width: size,
-      // Positioned.fill keeps the image from driving the card height.
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: Image.network(
-              url,
-              fit: BoxFit.cover,
-              loadingBuilder: (context, child, progress) => progress == null
-                  ? child
-                  : Image.asset(MealCard.placeholder, fit: BoxFit.cover),
-              errorBuilder: (context, error, stack) => fallback,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      CategoryTile(category: meal.category, size: size);
 }
 
 class _Tag extends StatelessWidget {
@@ -228,39 +202,39 @@ class CategoryTile extends StatelessWidget {
   final double size;
 
   static const _icons = {
-    'Çorba': Icons.soup_kitchen_outlined,
-    'Ana Yemek': Icons.restaurant_outlined,
-    'Yan Yemek': Icons.rice_bowl_outlined,
-    'Salata': Icons.eco_outlined,
-    'Tatlı': Icons.cake_outlined,
-    'İçecek': Icons.local_cafe_outlined,
-    'Kahvaltı': Icons.egg_alt_outlined,
-    'Tost': Icons.breakfast_dining_outlined,
-    'Atıştırmalık': Icons.fastfood_outlined,
-    'Makarna': Icons.ramen_dining_outlined,
+    'Soup': Icons.soup_kitchen_outlined,
+    'Main Course': Icons.restaurant_outlined,
+    'Side Dish': Icons.rice_bowl_outlined,
+    'Salad': Icons.eco_outlined,
+    'Dessert': Icons.cake_outlined,
+    'Beverage': Icons.local_cafe_outlined,
+    'Breakfast': Icons.egg_alt_outlined,
+    'Toast': Icons.breakfast_dining_outlined,
+    'Snack': Icons.fastfood_outlined,
+    'Pasta': Icons.ramen_dining_outlined,
     'Pide': Icons.local_pizza_outlined,
     'Burger': Icons.lunch_dining_outlined,
-    'Dürüm': Icons.kebab_dining_outlined,
-    'Tavuk': Icons.set_meal_outlined,
-    'Et': Icons.outdoor_grill_outlined,
+    'Wrap': Icons.kebab_dining_outlined,
+    'Chicken': Icons.set_meal_outlined,
+    'Meat': Icons.outdoor_grill_outlined,
   };
 
   static const _colors = {
-    'Çorba': Color(0xFFE67E22),
-    'Ana Yemek': AppTheme.primaryColor,
-    'Yan Yemek': Color(0xFF8E6C3A),
-    'Salata': Color(0xFF2E8B57),
-    'Tatlı': Color(0xFFC2185B),
-    'İçecek': Color(0xFF6D4C41),
-    'Kahvaltı': Color(0xFFF9A825),
-    'Tost': Color(0xFFD08C2E),
-    'Atıştırmalık': AppTheme.primaryColor,
-    'Makarna': Color(0xFFD4A017),
+    'Soup': Color(0xFFE67E22),
+    'Main Course': AppTheme.primaryColor,
+    'Side Dish': Color(0xFF8E6C3A),
+    'Salad': Color(0xFF2E8B57),
+    'Dessert': Color(0xFFC2185B),
+    'Beverage': Color(0xFF6D4C41),
+    'Breakfast': Color(0xFFF9A825),
+    'Toast': Color(0xFFD08C2E),
+    'Snack': AppTheme.primaryColor,
+    'Pasta': Color(0xFFD4A017),
     'Pide': Color(0xFFB7410E),
     'Burger': Color(0xFF8D4E1E),
-    'Dürüm': Color(0xFF7B1FA2),
-    'Tavuk': Color(0xFFC0392B),
-    'Et': Color(0xFF6D1B1B),
+    'Wrap': Color(0xFF7B1FA2),
+    'Chicken': Color(0xFFC0392B),
+    'Meat': Color(0xFF6D1B1B),
   };
 
   @override
