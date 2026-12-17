@@ -182,3 +182,62 @@ test('18 - User cannot write another user\'s favourites', async () => {
     favourite
   ));
 });
+
+test('19 - User can add own route favourite', async () => {
+  await assertSucceeds(updateDoc(doc(user(), 'users/student'), {
+    'favourites.routes': ['KM18']
+  }));
+});
+
+test('20 - User can remove own route favourite', async () => {
+  const ref = doc(user(), 'users/student');
+
+  await assertSucceeds(updateDoc(ref, {
+    'favourites.routes': ['KM18']
+  }));
+
+  await assertSucceeds(updateDoc(ref, {
+    'favourites.routes': []
+  }));
+});
+
+test('21 - User cannot modify another user route favourites', async () => {
+  await assertFails(updateDoc(doc(user(), 'users/admin'), {
+    'favourites.routes': ['KM18']
+  }));
+});
+
+test('22 - Route favourites must be a list', async () => {
+  await assertFails(updateDoc(doc(user(), 'users/student'), {
+    'favourites.routes': 'KM18'
+  }));
+});
+
+test('23 - Favourites cannot contain unexpected fields', async () => {
+  await assertFails(updateDoc(doc(user(), 'users/student'), {
+    favourites: {
+      routes: ['KM18'],
+      unexpected: true
+    }
+  }));
+});
+
+test('24 - Favourites update cannot escalate role', async () => {
+  await assertFails(updateDoc(doc(user(), 'users/student'), {
+    'favourites.routes': ['KM18'],
+    role: 'admin'
+  }));
+});
+
+test('25 - Guest cannot update route favourites', async () => {
+  await assertFails(updateDoc(doc(guest(), 'users/student'), {
+    'favourites.routes': ['KM18']
+  }));
+});
+
+test('26 - Favourites update cannot change email', async () => {
+  await assertFails(updateDoc(doc(user(), 'users/student'), {
+    'favourites.routes': ['KM18'],
+    email: 'other@example.com'
+  }));
+});
