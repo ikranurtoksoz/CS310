@@ -151,7 +151,7 @@ void main() {
 
     await tester.tap(find.text('Category'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Soup').last);
+    await tester.tap(find.text('Çorba').last);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Save').first);

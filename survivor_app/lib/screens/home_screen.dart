@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../data/mock_meals.dart';
 import '../data/mock_transport_data.dart';
 import '../models/favourite_item.dart';
 import '../models/meal.dart';
@@ -12,13 +11,14 @@ import '../providers/admin_provider.dart';
 import '../providers/auth_provider.dart';
 import '../services/favorite_service.dart';
 import '../services/favourites_store.dart';
+import '../services/menu_repository.dart';
 import '../theme/app_theme.dart';
 import '../utils/departures.dart';
 import '../widgets/app_widgets.dart';
 import 'route_detail_screen.dart';
 
 /// Landing tab: next departures for the favourite route and KM18, plus
-/// today's menus: shared mock data plus the records added by admins.
+/// today's menus, both read from Firestore (demo data until `routes` has any).
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
@@ -43,6 +43,9 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _reminderOn = false;
   DateTime _now = DateTime.now();
   Timer? _ticker;
+  final Stream<List<Meal>> _meals = menuRepository.watchAll();
+  List<TransportRoute> _routes = mockTransportRoutes;
+  bool _live = false; // true when _routes come from Firestore
 
   @override
   void initState() {
@@ -67,12 +70,47 @@ class _HomeScreenState extends State<HomeScreen> {
   String get _dayType =>
       _now.weekday >= DateTime.saturday ? 'Weekend' : 'Weekday';
 
+  /// Today's departures from campus of the Firestore routes, or the demo
+  /// routes while there are none.
+  void _loadRoutes(AdminProvider admin) {
+    final stored = admin.routes.where((r) => r.id.isNotEmpty);
+    _live = stored.isNotEmpty;
+    _routes = !_live
+        ? mockTransportRoutes
+        : [
+            for (final r in stored)
+              TransportRoute(
+                id: r.id,
+                name: r.name,
+                origin: r.origin,
+                destination: r.destination,
+                dayType: _adminDayType,
+                transportType: r.type,
+                studentFare: r.studentFare,
+                fullFare: r.fullFare,
+                departureTimes: [
+                  for (final e in admin.timetable)
+                    if (e.routeId == r.id &&
+                        e.outbound &&
+                        e.dayType == _adminDayType)
+                      e.time,
+                ],
+              ),
+          ];
+  }
+
+  String get _today => _live ? _adminDayType : _dayType;
+
+  /// "Kadıköy" and "Kadikoy" are the same place.
+  static String _plain(String s) =>
+      s.toLowerCase().replaceAll('ı', 'i').replaceAll('ö', 'o');
+
   /// Today's route leaving the campus for [routeKey], if any.
   TransportRoute? _fromCampus(String routeKey) {
-    for (final r in mockTransportRoutes) {
+    for (final r in _routes) {
       if (r.routeKey == routeKey &&
           r.origin == _campus &&
-          r.dayType == _dayType) {
+          r.dayType == _today) {
         return r;
       }
     }
@@ -86,18 +124,17 @@ class _HomeScreenState extends State<HomeScreen> {
       final r = _fromCampus(key);
       if (r != null) return r;
     }
-    for (final r in mockTransportRoutes) {
+    for (final r in _routes) {
       if (r.origin == _campus &&
-          r.destination == destination &&
-          r.dayType == _dayType) {
+          _plain(r.destination) == _plain(destination) &&
+          r.dayType == _today) {
         return r;
       }
     }
     return null;
   }
 
-  /// Admin entries use Weekday / Saturday / Sunday; the routes shown here are
-  /// already the ones for today, so match today's admin day type.
+  /// Firestore uses Weekday / Saturday / Sunday, the demo routes Weekend.
   String get _adminDayType => switch (_now.weekday) {
     DateTime.saturday => 'Saturday',
     DateTime.sunday => 'Sunday',
@@ -105,7 +142,9 @@ class _HomeScreenState extends State<HomeScreen> {
   };
 
   /// The route's departure times, including ones added by an admin.
-  List<String> _times(TransportRoute route, AdminProvider admin) => {
+  List<String> _times(TransportRoute route, AdminProvider admin) => _live
+      ? route.departureTimes
+      : {
     ...route.departureTimes,
     for (final e in admin.timetable)
       if (e.routeName == route.name &&
@@ -173,9 +212,13 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _openRoute(TransportRoute r) =>
-      Navigator.of(context)
-          .push(MaterialPageRoute(builder: (_) => RouteDetailScreen(route: r)));
+  /// The detail screen still reads demo data, so live routes open the
+  /// Transport tab instead.
+  void _openRoute(TransportRoute r) => _live
+      ? widget.onSeeAllDepartures()
+      : Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => RouteDetailScreen(route: r)),
+        );
 
   Widget _countdown(List<String> times) => Text(
     _nextLine(times),
@@ -197,20 +240,23 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StreamBuilder<List<Meal>>(
+    stream: _meals,
+    builder: (context, snapshot) => _page(context, snapshot.data ?? const []),
+  );
+
+  Widget _page(BuildContext context, List<Meal> meals) {
     final admin = context.watch<AdminProvider>();
     final destination = context.select<AuthProvider, String?>(
       (a) => a.appUser?.defaultDestination,
     );
+    _loadRoutes(admin);
     final fav = _favouriteRoute(destination ?? 'Kadikoy');
     final km18 = _fromCampus(_km18Key);
 
-    final todays = [
-      // Admin entries first so a new dish is visible in the summary.
-      for (final e in admin.menus)
-        if (e.isOn(_now)) e.toMeal(),
-      ...mockMeals.where((m) => m.servedOn(_now)),
-    ];
+    final todays = meals
+        .where((m) => m.servedToday && m.servedOn(_now))
+        .toList();
     final byLocation = {
       for (final loc in DiningLocation.values)
         loc: todays.where((m) => m.location == loc).toList(),
