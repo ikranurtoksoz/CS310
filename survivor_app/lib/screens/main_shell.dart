@@ -61,6 +61,7 @@ class _MainShellState extends State<MainShell> {
           children: [
             HomeScreen(
               userName: auth.name,
+              transportState: _transportState,
               onSeeAllDepartures: () => _select(_transportIndex),
               onSeeFullMenus: () => _select(_menusIndex),
             ),
