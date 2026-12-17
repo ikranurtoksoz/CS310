@@ -2,7 +2,7 @@ import 'meal.dart';
 import 'route_document.dart';
 
 /// A record created from the Admin form. Field names follow the planned
-/// Firestore `meals` / `routes` schema.
+/// Firestore `menus` / `routes` schema.
 sealed class AdminEntry {
   const AdminEntry({
     required this.id,
