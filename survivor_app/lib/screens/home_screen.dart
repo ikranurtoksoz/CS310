@@ -153,6 +153,16 @@ class _HomeScreenState extends State<HomeScreen> {
         e.time,
   }.toList();
 
+  /// A Firestore route without any stored departure (KM18's times come from
+  /// the IETT API), which must not read as "no more departures".
+  bool _unlisted(TransportRoute route, AdminProvider admin) =>
+      _live && !admin.timetable.any((e) => e.routeId == route.id);
+
+  Widget _departures(TransportRoute route, AdminProvider admin) =>
+      _unlisted(route, admin)
+      ? const Text('Times are not listed here yet')
+      : _countdown(_times(route, admin));
+
   void _onFavouritesChanged() {
     if (mounted) setState(() {});
   }
@@ -344,7 +354,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  _countdown(_times(fav, admin)),
+                  _departures(fav, admin),
                 ],
               ),
             ),
@@ -362,7 +372,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  _countdown(_times(km18, admin)),
+                  _departures(km18, admin),
                 ],
               ),
             ),
