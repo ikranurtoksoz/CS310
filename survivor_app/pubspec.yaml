@@ -1,4 +1,4 @@
-﻿name: survivor_app
+name: survivor_app
 description: "SUrvivor - Sabanci University Campus Companion"
 
 publish_to: 'none'
@@ -22,6 +22,8 @@ dependencies:
   shared_preferences: ^2.5.6
   connectivity_plus: ^7.3.2
   html: ^0.15.8
+  flutter_local_notifications: ^23.2.0
+  timezone: ^0.11.2
 
 dev_dependencies:
   flutter_test:

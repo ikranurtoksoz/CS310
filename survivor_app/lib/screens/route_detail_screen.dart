@@ -8,6 +8,10 @@ import '../utils/transport_fare.dart';
 import '../providers/transport_provider.dart';
 import '../services/favorite_service.dart';
 import '../utils/transport_day.dart';
+import '../services/transport_reminder_service.dart';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 class RouteDetailScreen extends StatefulWidget {
   final TransportRoute route;
@@ -100,64 +104,142 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     return difference >= 0 ? difference : null;
   }
 
-  void _reminderSheet(String departureTime, String from) {
-    int selectedMinutes = 5;
+  Future<void> _reminderSheet(String departureTime, String from) async {
+    final service = TransportReminderService.instance;
 
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (innerContext, setSheetState) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Reminder for $departureTime',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                Text('From: $from'),
-                const SizedBox(height: 12),
-                for (final minutes in [5, 10, 15])
-                  ListTile(
-                    title: Text('$minutes minutes before'),
-                    leading: Icon(
-                      selectedMinutes == minutes
-                          ? Icons.radio_button_checked
-                          : Icons.radio_button_unchecked,
+    try {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+
+      if (uid == null) {
+        throw StateError('Please sign in to set a reminder.');
+      }
+
+      final date = await service.todayDate();
+
+      final id = TransportReminderService.reminderId(
+        userId: uid,
+        routeKey: widget.route.routeKey,
+        origin: from,
+        departureTime: departureTime,
+        date: date,
+      );
+
+      final alreadyScheduled = await service.isScheduled(id);
+
+      if (!mounted) return;
+
+      int selectedMinutes = 5;
+
+      final choice = await showModalBottomSheet<int>(
+        context: context,
+        isScrollControlled: true,
+        builder: (sheetContext) => StatefulBuilder(
+          builder: (innerContext, setSheetState) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Reminder for $departureTime',
+                    style: Theme.of(innerContext).textTheme.titleLarge,
+                  ),
+                  Text('From: $from'),
+                  const SizedBox(height: 12),
+                  if (alreadyScheduled)
+                    const Text('A reminder is already scheduled.'),
+                  if (kIsWeb)
+                    const Text('Keep this app open to receive your reminder.'),
+                  const SizedBox(height: 8),
+                  for (final minutes in [5, 10, 15])
+                    ListTile(
+                      title: Text('$minutes minutes before'),
+                      leading: Icon(
+                        selectedMinutes == minutes
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_unchecked,
+                      ),
+                      onTap: () =>
+                          setSheetState(() => selectedMinutes = minutes),
                     ),
-                    onTap: () => setSheetState(() => selectedMinutes = minutes),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () =>
+                          Navigator.pop(sheetContext, selectedMinutes),
+                      child: Text(
+                        alreadyScheduled ? 'Update reminder' : 'Set reminder',
+                      ),
+                    ),
                   ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.pop(sheetContext);
-
-                      if (!mounted) return;
-
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'Reminder preference: $selectedMinutes minutes '
-                            'before $departureTime. '
-                            'Notifications are not enabled yet.',
-                          ),
-                        ),
-                      );
-                    },
-                    child: const Text('Set reminder'),
-                  ),
-                ),
-              ],
+                  if (alreadyScheduled)
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(sheetContext, 0),
+                        child: const Text('Cancel reminder'),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
-      ),
-    );
+      );
+
+      if (choice == null || !mounted) return;
+
+      if (FirebaseAuth.instance.currentUser?.uid != uid) {
+        throw StateError('Your account has changed.');
+      }
+
+      if (await service.todayDate() != date) {
+        throw StateError('The departure date has changed.');
+      }
+
+      if (choice == 0) {
+        await service.cancel(id);
+      } else {
+        await service.schedule(
+          id: id,
+          routeName: widget.route.name,
+          origin: from,
+          departureTime: departureTime,
+          minutesBefore: choice,
+        );
+
+        if (FirebaseAuth.instance.currentUser?.uid != uid) {
+          await service.cancel(id);
+          return;
+        }
+      }
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            choice == 0
+                ? 'Reminder cancelled.'
+                : kIsWeb
+                ? 'Reminder set for $choice minutes before '
+                      '$departureTime. Keep the app open.'
+                : 'Reminder set for $choice minutes before '
+                      '$departureTime.',
+          ),
+        ),
+      );
+
+      setState(() {});
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not manage reminder: $error')),
+      );
+    }
   }
 
   @override
@@ -311,8 +393,8 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                       'Open Transportation for current schedules.'
                 : 'Verify departure times with the transport '
                       'operator before travelling. '
-                      'Reminder selection does not yet schedule '
-                      'a notification.',
+                      'Reminders are available for upcoming departures. '
+                      'Keep the app open when using web reminders.',
             style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
           ),
         ],

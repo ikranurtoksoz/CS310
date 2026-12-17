@@ -11,6 +11,7 @@ import '../services/favourites_store.dart';
 import '../services/menu_repository.dart';
 import 'route_detail_screen.dart';
 import '../widgets/meal_card.dart';
+import '../widgets/transport_announcement_card.dart';
 
 class FavouritesScreen extends StatefulWidget {
   const FavouritesScreen({super.key, this.transportState});
@@ -33,6 +34,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
 
     if (_ownsTransportState) {
       _transportState.load();
+      _transportState.announcements.loadAnnouncements();
     }
 
     _loadRouteFavorites();
@@ -137,6 +139,11 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                     provider: r.transportType == 'Shuttle'
                         ? _transportState.shuttle
                         : _transportState.bus,
+                  ),
+                const SizedBox(height: 16),
+                if (routeKeys.contains('Bus|KM18'))
+                  TransportAnnouncementCard(
+                    provider: _transportState.announcements,
                   ),
                 const SizedBox(height: 16),
                 _SectionHeader('Yemekler', meals.length),

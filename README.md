@@ -17,9 +17,9 @@ flutter run            # pick a connected device / emulator
 flutter run -d chrome
 ```
 
-The app starts with a splash screen, then Welcome → Log In / Sign Up → main screens. Authentication is UI-only in this step; any valid e-mail and a 6+ character password open the app.
+The app starts with a splash screen, then Welcome → Log In / Sign Up → main screens. Authentication uses Firebase Authentication with user profiles and role-based access.
 
-All data (timetables, menus, favourites) is placeholder data kept in memory. An internet connection is needed for the Plus Jakarta Sans font (`google_fonts`) and the dish photos (Wikipedia thumbnails); without it the app falls back to the default font and icon tiles.
+The application integrates Cloud Firestore, external transportation data sources and local caching. Internet access is required for live data retrieval and cloud synchronization.
 
 Run the tests with `flutter test`.
 
@@ -57,7 +57,7 @@ All screens share one theme (`AppTheme`). Use its constants instead of hard-code
 ### Team workflow
 
 - One branch per member (`feature/auth`, `feature/transport`, `feature/dining-favourites`, `feature/home-profile-admin-v2`); changes reach `main` through pull requests.
-- After pulling, run `flutter pub get` (dependencies: `google_fonts`, `http`).
+- After pulling, run `flutter pub get` to install project dependencies.
 - Conventional Commits (`feat(dining): …`, `style(theme): …`).
 
 ## Features
@@ -65,9 +65,10 @@ All screens share one theme (`AppTheme`). Use its constants instead of hard-code
 ### Campus Transportation
 - View shuttle and KM18 schedules, routes, and fares.
 - Check upcoming departures based on the current time.
-- Filter schedules by destination and departure time.
+- Filter schedules by day, origin, destination and departure time.
 - Save favourite routes for quick access.
-- Set reminders before selected departures.
+- Create, update and cancel departure reminders.
+- View active KM18 service announcements.
 
 ### Campus Dining
 - Browse daily menus from Yemekhane, Küçükev, and Piazza.
@@ -78,7 +79,7 @@ All screens share one theme (`AppTheme`). Use its constants instead of hard-code
 ### User Accounts and Personalization
 - Secure login using Firebase Authentication.
 - User profiles and preferences.
-- Locally stored favourites for convenient access.
+- User-specific favourites with Firestore synchronization and local caching.
 
 ### Data Management
 - Admin interface for updating schedules and menus.
@@ -105,12 +106,117 @@ SUrvivor aims to integrate transportation and dining information from available 
 
 | Data | Source | Approach |
 |---|---|---|
-| Shuttle schedules | mySU | University access if available; otherwise manual updates |
-| KM18 schedules | IETT | Explore automated data retrieval; otherwise manual updates |
+| Shuttle schedules | Sabanci University official website | Schedule extraction and Firestore storage |
+| KM18 schedules | Third-party IETT data API | Automated schedule retrieval |
 | Yemekhane menus | University sources | Publicly available information or manual updates |
 | Küçükev and Piazza menus | Restaurant websites and campus sources | Website data collection where possible or manual updates |
 
-All application data will be maintained in Firestore to provide a consistent source of information.
+Firestore stores shuttle schedules, transportation fares, user profiles and favourites. KM18 schedules and announcements are retrieved through an external API.
+
+## Transportation Implementation - Step 3
+
+### Shuttle and KM18
+
+- Official university shuttle schedule extraction.
+- Firestore-backed shuttle schedules and transportation fares.
+- Live KM18 schedule retrieval through a third-party IETT data API.
+- Separate weekday, Saturday and Sunday schedules.
+- Origin, destination and departure time filters.
+- Next-departure calculations and route detail views.
+- Shared transportation state across screens.
+
+Official shuttle source:
+
+https://www.sabanciuniv.edu/tr/kampus-shuttle-seferleri
+
+Data preparation and import tools are documented in
+[survivor_app/tools/README.md](survivor_app/tools/README.md).
+
+### Route Favourites
+
+Route favourites are stored in the authenticated user's Firestore
+users/{uid} document under the favourites.routes field.
+
+The implementation supports local caching, cloud synchronization,
+adding and removing routes, and persistence across login sessions.
+
+### KM18 Service Announcements
+
+API endpoint:
+
+https://iettapi.pcislocked.net/v1/routes/KM18/announcements
+
+- Loading, empty, error and populated states.
+- Manual announcement refresh.
+- Announcement card on the KM18 transportation screen.
+- Conditional announcement card in Favourites when KM18 is saved.
+
+The API is a third-party service. An empty response does not guarantee
+that no disruptions exist. Actual cancellation coverage has not been
+verified using a live cancellation event.
+
+Shuttle cancellation alerts and background disruption push
+notifications are not currently implemented.
+
+### Departure Reminders
+
+- Reminders for upcoming departures on the current day.
+- Five, ten and fifteen-minute reminder intervals.
+- Reminder creation, update and cancellation.
+- Istanbul timezone-based time calculation.
+- User-specific reminder identifiers.
+- Account-change reminder cleanup.
+
+Android and iOS use Flutter Local Notifications.
+
+Android requires compile SDK 37, AGP 9.1.1 or compatible newer
+tooling, Java 17 or compatible tooling, core library desugaring,
+notification permissions and exact alarm permission.
+
+Web uses in-app timers and a shared ScaffoldMessenger.
+
+Web reminders require the application to remain open. Closing or
+refreshing the page clears pending web reminders. Background browser
+tabs may delay timer execution.
+
+### Transportation Test Results
+
+| Test category | Result |
+|---|---|
+| Transportation manual functional checks | 10/10 passed |
+| Announcement automated tests | 26/26 passed |
+| Reminder calculation and identity tests | 20/20 passed |
+| Reminder manual functional checks | 10/10 passed |
+| Chrome timed reminder delivery | Passed |
+| Firestore route favourite persistence | Passed |
+| Conditional favourite announcement card | Passed |
+| Full application test suite | 218 passed, 1 failed |
+| Static analysis | 0 errors, 0 warnings, 37 info |
+
+The remaining failed test is the previously observed admin submission
+confirmation widget test.
+
+All 12 authentication unit tests pass, including reminder cleanup invocation on logout. A pre-existing favourite initialization diagnostic remains in the authentication test environment.
+
+### Running Transportation Tests
+
+Run the following commands from the survivor_app directory:
+
+- flutter test test/transport_announcement_test.dart
+- flutter test test/announcement_provider_widget_test.dart
+- flutter test test/transport_reminder_service_test.dart
+- flutter test test/route_favorites_repository_test.dart
+- flutter test test/favorite_service_cloud_test.dart
+- flutter test
+- flutter analyze
+
+### Known Limitations
+
+- Native Android and iOS reminder delivery requires device testing.
+- Android build verification is pending SDK 37 installation and
+  resolution of the local Gradle environment issue.
+- The iOS transportation background fix requires device verification.
+- Rapid account-switching edge cases require additional validation.
 
 ## Future Improvements
 

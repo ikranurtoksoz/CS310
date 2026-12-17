@@ -90,10 +90,18 @@ Future<void> flushEvents() async {
 void main() {
   late FakeAuthRepository repository;
   late AuthProvider provider;
+  late int reminderCleanupCalls;
 
   setUp(() {
     repository = FakeAuthRepository();
-    provider = AuthProvider(repository);
+    reminderCleanupCalls = 0;
+
+    provider = AuthProvider(
+      repository,
+      cancelReminders: () async {
+        reminderCleanupCalls++;
+      },
+    );
   });
 
   tearDown(() async {
@@ -242,5 +250,6 @@ void main() {
     expect(provider.isLoggedIn, isFalse);
     expect(provider.appUser, isNull);
     expect(provider.isAdmin, isFalse);
+    expect(reminderCleanupCalls, 1);
   });
 }

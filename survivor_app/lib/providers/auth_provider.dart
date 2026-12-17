@@ -6,11 +6,17 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../models/app_user.dart';
 import '../services/auth_repository.dart';
 import '../services/favorite_service.dart';
+import '../services/transport_reminder_service.dart';
 
 class AuthProvider extends ChangeNotifier {
   final AuthRepository _repository;
 
-  AuthProvider(this._repository) {
+  final Future<void> Function() _cancelReminders;
+
+  AuthProvider(this._repository, {Future<void> Function()? cancelReminders})
+    : _cancelReminders =
+          cancelReminders ??
+          (() => TransportReminderService.instance.cancelAllReminders()) {
     _authSubscription = _repository.authStateChanges.listen(_onAuthChanged);
   }
 
@@ -47,6 +53,14 @@ class AuthProvider extends ChangeNotifier {
       unawaited(
         FavoriteService.unbindUser().catchError((Object error) {
           debugPrint('Favorite cleanup failed: $error');
+        }),
+      );
+    }
+
+    if (_firebaseUser != null && _firebaseUser?.uid != user?.uid) {
+      unawaited(
+        _cancelReminders().catchError((Object error) {
+          debugPrint('Reminder cleanup failed: $error');
         }),
       );
     }
