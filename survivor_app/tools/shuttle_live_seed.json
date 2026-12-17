@@ -1,0 +1,325 @@
+{
+  "shuttle-3": {
+    "name": "4.Levent Shuttle",
+    "type": "Shuttle",
+    "origin": "Sabanci University",
+    "destination": "4.Levent",
+    "studentFare": null,
+    "fullFare": null,
+    "source": "sabanci_official_website",
+    "sourceUrl": "https://www.sabanciuniv.edu/tr/kampus-shuttle-seferleri",
+    "departures": {
+      "weekday": {
+        "out": [
+          "13:40",
+          "15:40",
+          "16:45",
+          "19:40"
+        ],
+        "back": [
+          "07:30",
+          "08:45",
+          "11:00",
+          "21:30"
+        ]
+      },
+      "saturday": {
+        "out": [],
+        "back": []
+      },
+      "sunday": {
+        "out": [
+          "19:40"
+        ],
+        "back": [
+          "21:30"
+        ]
+      }
+    }
+  },
+  "shuttle-6": {
+    "name": "Kadıköy Shuttle",
+    "type": "Shuttle",
+    "origin": "Sabanci University",
+    "destination": "Kadıköy",
+    "studentFare": null,
+    "fullFare": null,
+    "source": "sabanci_official_website",
+    "sourceUrl": "https://www.sabanciuniv.edu/tr/kampus-shuttle-seferleri",
+    "departures": {
+      "weekday": {
+        "out": [
+          "13:45",
+          "17:45",
+          "19:50"
+        ],
+        "back": [
+          "02:00",
+          "07:00",
+          "09:00",
+          "15:00"
+        ]
+      },
+      "saturday": {
+        "out": [],
+        "back": [
+          "02:00"
+        ]
+      },
+      "sunday": {
+        "out": [],
+        "back": []
+      }
+    }
+  },
+  "shuttle-122": {
+    "name": "Kurtköy (Metro / Kadıköy hattı) Shuttle",
+    "type": "Shuttle",
+    "origin": "Sabanci University",
+    "destination": "Kurtköy (Metro / Kadıköy hattı)",
+    "studentFare": null,
+    "fullFare": null,
+    "source": "sabanci_official_website",
+    "sourceUrl": "https://www.sabanciuniv.edu/tr/kampus-shuttle-seferleri",
+    "departures": {
+      "weekday": {
+        "out": [
+          "07:30",
+          "09:40",
+          "10:40",
+          "11:40",
+          "13:00",
+          "13:45",
+          "14:45",
+          "15:45",
+          "16:45",
+          "18:00",
+          "19:45",
+          "21:00",
+          "22:30",
+          "23:30"
+        ],
+        "back": [
+          "00:45",
+          "07:50",
+          "08:20",
+          "09:00",
+          "10:05",
+          "11:05",
+          "12:05",
+          "14:00",
+          "15:30",
+          "16:15",
+          "17:25",
+          "19:00",
+          "20:15",
+          "21:30",
+          "23:00",
+          "23:55"
+        ]
+      },
+      "saturday": {
+        "out": [
+          "07:30",
+          "11:10",
+          "13:10",
+          "14:40",
+          "17:15",
+          "18:30",
+          "20:00",
+          "21:30",
+          "23:00"
+        ],
+        "back": [
+          "00:45",
+          "08:00",
+          "10:15",
+          "11:30",
+          "13:30",
+          "15:00",
+          "17:45",
+          "19:00",
+          "20:45",
+          "22:00",
+          "23:30"
+        ]
+      },
+      "sunday": {
+        "out": [
+          "07:30",
+          "11:00",
+          "13:00",
+          "14:30",
+          "17:00",
+          "18:30",
+          "20:00",
+          "21:30",
+          "23:00"
+        ],
+        "back": [
+          "08:10",
+          "10:15",
+          "11:30",
+          "13:30",
+          "15:00",
+          "17:30",
+          "19:00",
+          "20:45",
+          "22:00",
+          "23:30"
+        ]
+      }
+    }
+  },
+  "shuttle-9": {
+    "name": "Viaport Shuttle",
+    "type": "Shuttle",
+    "origin": "Sabanci University",
+    "destination": "Viaport",
+    "studentFare": null,
+    "fullFare": null,
+    "source": "sabanci_official_website",
+    "sourceUrl": "https://www.sabanciuniv.edu/tr/kampus-shuttle-seferleri",
+    "departures": {
+      "weekday": {
+        "out": [
+          "10:40",
+          "12:50",
+          "13:45",
+          "15:50",
+          "18:45",
+          "19:45",
+          "21:00",
+          "22:30"
+        ],
+        "back": [
+          "08:10",
+          "09:00",
+          "10:00",
+          "12:15",
+          "14:00",
+          "16:25",
+          "19:15",
+          "21:40"
+        ]
+      },
+      "saturday": {
+        "out": [
+          "11:10",
+          "13:10",
+          "14:40",
+          "17:15",
+          "20:00"
+        ],
+        "back": [
+          "08:10",
+          "10:25",
+          "11:40",
+          "15:10",
+          "19:15",
+          "21:00"
+        ]
+      },
+      "sunday": {
+        "out": [
+          "13:00",
+          "14:30",
+          "17:00",
+          "20:00"
+        ],
+        "back": [
+          "10:25",
+          "11:40",
+          "15:10",
+          "19:15",
+          "21:00"
+        ]
+      }
+    }
+  },
+  "shuttle-125": {
+    "name": "İçmeler (Marmaray) Shuttle",
+    "type": "Shuttle",
+    "origin": "Sabanci University",
+    "destination": "İçmeler (Marmaray)",
+    "studentFare": null,
+    "fullFare": null,
+    "source": "sabanci_official_website",
+    "sourceUrl": "https://www.sabanciuniv.edu/tr/kampus-shuttle-seferleri",
+    "departures": {
+      "weekday": {
+        "out": [
+          "09:55",
+          "10:55",
+          "13:55",
+          "15:55",
+          "18:40"
+        ],
+        "back": [
+          "08:00",
+          "08:40",
+          "11:10",
+          "12:10",
+          "14:40",
+          "20:30"
+        ]
+      },
+      "saturday": {
+        "out": [
+          "12:50",
+          "14:30",
+          "17:00",
+          "19:00"
+        ],
+        "back": [
+          "08:30",
+          "10:00",
+          "13:05",
+          "15:15"
+        ]
+      },
+      "sunday": {
+        "out": [
+          "12:50",
+          "14:30",
+          "17:00",
+          "19:00"
+        ],
+        "back": [
+          "08:30",
+          "10:00",
+          "13:05",
+          "15:15"
+        ]
+      }
+    }
+  },
+  "shuttle-127": {
+    "name": "Çekmeköy Shuttle",
+    "type": "Shuttle",
+    "origin": "Sabanci University",
+    "destination": "Çekmeköy",
+    "studentFare": null,
+    "fullFare": null,
+    "source": "sabanci_official_website",
+    "sourceUrl": "https://www.sabanciuniv.edu/tr/kampus-shuttle-seferleri",
+    "departures": {
+      "weekday": {
+        "out": [
+          "19:40"
+        ],
+        "back": [
+          "07:50"
+        ]
+      },
+      "saturday": {
+        "out": [],
+        "back": []
+      },
+      "sunday": {
+        "out": [],
+        "back": []
+      }
+    }
+  }
+}

@@ -3,15 +3,61 @@ import 'package:flutter/material.dart';
 import '../models/favourite_item.dart';
 import '../models/meal.dart';
 import '../models/route.dart';
-import '../data/mock_transport_data.dart';
+import '../providers/transport_state.dart';
+import '../providers/transport_provider.dart';
+import '../utils/transport_day.dart';
 import '../services/favorite_service.dart';
 import '../services/favourites_store.dart';
 import '../services/menu_repository.dart';
 import 'route_detail_screen.dart';
 import '../widgets/meal_card.dart';
+import '../widgets/transport_announcement_card.dart';
 
-class FavouritesScreen extends StatelessWidget {
-  const FavouritesScreen({super.key});
+class FavouritesScreen extends StatefulWidget {
+  const FavouritesScreen({super.key, this.transportState});
+
+  final TransportState? transportState;
+
+  @override
+  State<FavouritesScreen> createState() => _FavouritesScreenState();
+}
+
+class _FavouritesScreenState extends State<FavouritesScreen> {
+  late final TransportState _transportState;
+  late final bool _ownsTransportState;
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsTransportState = widget.transportState == null;
+    _transportState = widget.transportState ?? TransportState();
+
+    if (_ownsTransportState) {
+      _transportState.load();
+      _transportState.announcements.loadAnnouncements();
+    }
+
+    _loadRouteFavorites();
+  }
+
+  Future<void> _loadRouteFavorites() async {
+    try {
+      await FavoriteService.ensureLoaded();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not load route favorites.')),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_ownsTransportState) {
+      _transportState.dispose();
+    }
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +70,12 @@ class FavouritesScreen extends StatelessWidget {
       body: StreamBuilder<List<Meal>>(
         stream: menuRepository.watchAll(),
         builder: (context, menu) => ListenableBuilder(
-          listenable: Listenable.merge([store, FavoriteService.favorites]),
+          listenable: Listenable.merge([
+            store,
+            FavoriteService.favorites,
+            _transportState.bus,
+            _transportState.shuttle,
+          ]),
           builder: (context, _) {
             final mealsById = {
               for (final m in menu.data ?? const <Meal>[])
@@ -32,18 +83,68 @@ class FavouritesScreen extends StatelessWidget {
             };
             final routeKeys = FavoriteService.favorites.value;
             final byKey = <String, TransportRoute>{};
-            for (final r in mockTransportRoutes) {
-              if (routeKeys.contains(r.routeKey)) byKey.putIfAbsent(r.routeKey, () => r);
+            final allRoutes = [
+              ..._transportState.bus.routes,
+              ..._transportState.shuttle.routes,
+            ];
+
+            for (final r in allRoutes) {
+              if (!routeKeys.contains(r.routeKey)) continue;
+
+              final existing = byKey[r.routeKey];
+
+              if (existing == null ||
+                  (TransportDay.isToday(r.dayType) &&
+                      !TransportDay.isToday(existing.dayType))) {
+                byKey[r.routeKey] = r;
+              }
             }
+
             final routes = byKey.values.toList();
+            final loading =
+                _transportState.bus.isLoading ||
+                _transportState.shuttle.isLoading;
+            final hasError =
+                _transportState.bus.hasError ||
+                _transportState.shuttle.hasError;
             final meals = store.meals;
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
                 _SectionHeader('Rotalar', routes.length),
-                if (routes.isEmpty)
+                if (loading && routeKeys.isNotEmpty)
+                  const LinearProgressIndicator(),
+                if (hasError && routeKeys.isNotEmpty)
+                  TextButton(
+                    onPressed: () {
+                      if (_transportState.bus.hasError) {
+                        _transportState.bus.refresh();
+                      }
+                      if (_transportState.shuttle.hasError) {
+                        _transportState.shuttle.refresh();
+                      }
+                    },
+                    child: const Text('Could not load some routes. Retry'),
+                  ),
+                if (!loading &&
+                    !hasError &&
+                    routeKeys.isNotEmpty &&
+                    routes.isEmpty)
+                  const _EmptyHint('Saved routes are currently unavailable.'),
+                if (routeKeys.isEmpty)
                   const _EmptyHint('Bir rotada kalbe dokunarak kaydet.'),
-                for (final r in routes) _RouteCard(route: r),
+                for (final r in routes)
+                  _RouteCard(
+                    route: r,
+                    provider: r.transportType == 'Shuttle'
+                        ? _transportState.shuttle
+                        : _transportState.bus,
+                  ),
+                const SizedBox(height: 16),
+                if (routeKeys.contains('Bus|KM18'))
+                  TransportAnnouncementCard(
+                    provider: _transportState.announcements,
+                  ),
                 const SizedBox(height: 16),
                 _SectionHeader('Yemekler', meals.length),
                 if (meals.isEmpty)
@@ -68,10 +169,12 @@ class _SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Text('$title ($count)',
-            style: Theme.of(context).textTheme.titleMedium),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Text(
+      '$title ($count)',
+      style: Theme.of(context).textTheme.titleMedium,
+    ),
+  );
 }
 
 class _EmptyHint extends StatelessWidget {
@@ -80,9 +183,9 @@ class _EmptyHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Text(text, style: Theme.of(context).textTheme.bodySmall),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Text(text, style: Theme.of(context).textTheme.bodySmall),
+  );
 }
 
 class _FavouriteCard extends StatelessWidget {
@@ -108,34 +211,41 @@ class _FavouriteCard extends StatelessWidget {
         leading: item.kind == FavouriteKind.route
             ? CircleAvatar(
                 backgroundColor: theme.colorScheme.primaryContainer,
-                child: Icon(Icons.directions_bus_rounded,
-                    color: theme.colorScheme.onPrimaryContainer))
+                child: Icon(
+                  Icons.directions_bus_rounded,
+                  color: theme.colorScheme.onPrimaryContainer,
+                ),
+              )
             : ClipRRect(
                 borderRadius: BorderRadius.circular(8),
-                child: CategoryTile(category: item.category ?? 'Main', size: 48)),
+                child: CategoryTile(
+                  category: item.category ?? 'Main',
+                  size: 48,
+                ),
+              ),
         title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(
           subtitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: highlight
-              ? TextStyle(color: theme.colorScheme.primary)
-              : null,
+          style: highlight ? TextStyle(color: theme.colorScheme.primary) : null,
         ),
         trailing: IconButton(
           tooltip: 'Kaldır',
           icon: const Icon(Icons.close),
-            onPressed: () {
+          onPressed: () {
             store.remove(item.id);
             ScaffoldMessenger.of(context)
               ..hideCurrentSnackBar()
-              ..showSnackBar(SnackBar(
-                content: Text('${item.title} kaldırıldı'),
-                action: SnackBarAction(
-                  label: 'Geri al',
-                  onPressed: () => store.add(item),
+              ..showSnackBar(
+                SnackBar(
+                  content: Text('${item.title} kaldırıldı'),
+                  action: SnackBarAction(
+                    label: 'Geri al',
+                    onPressed: () => store.add(item),
+                  ),
                 ),
-              ));
+              );
           },
         ),
       ),
@@ -165,8 +275,10 @@ class _OfflineNote extends StatelessWidget {
 }
 
 class _RouteCard extends StatelessWidget {
-  const _RouteCard({required this.route});
+  const _RouteCard({required this.route, required this.provider});
+
   final TransportRoute route;
+  final TransportProvider provider;
 
   @override
   Widget build(BuildContext context) {
@@ -175,15 +287,22 @@ class _RouteCard extends StatelessWidget {
       child: ListTile(
         leading: CircleAvatar(
           backgroundColor: theme.colorScheme.primaryContainer,
-          child: Icon(Icons.directions_bus_rounded,
-              color: theme.colorScheme.onPrimaryContainer),
+          child: Icon(
+            Icons.directions_bus_rounded,
+            color: theme.colorScheme.onPrimaryContainer,
+          ),
         ),
         title: Text(route.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text('${route.origin} → ${route.destination}',
-            maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(
+          '${route.origin} ↔ ${route.destination}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         onTap: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => RouteDetailScreen(route: route)),
+          MaterialPageRoute(
+            builder: (_) => RouteDetailScreen(route: route, provider: provider),
+          ),
         ),
         trailing: IconButton(
           tooltip: 'Kaldır',
@@ -192,13 +311,16 @@ class _RouteCard extends StatelessWidget {
             FavoriteService.toggleFavorite(route.routeKey);
             ScaffoldMessenger.of(context)
               ..hideCurrentSnackBar()
-              ..showSnackBar(SnackBar(
-                content: Text('${route.name} kaldırıldı'),
-                action: SnackBarAction(
-                  label: 'Geri al',
-                  onPressed: () => FavoriteService.toggleFavorite(route.routeKey),
+              ..showSnackBar(
+                SnackBar(
+                  content: Text('${route.name} kaldırıldı'),
+                  action: SnackBarAction(
+                    label: 'Geri al',
+                    onPressed: () =>
+                        FavoriteService.toggleFavorite(route.routeKey),
+                  ),
                 ),
-              ));
+              );
           },
         ),
       ),
