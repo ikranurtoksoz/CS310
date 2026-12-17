@@ -43,7 +43,13 @@ class _MainShellState extends State<MainShell> {
 
   // Demo role until real authentication decides who is an admin.
 
-  void _select(int i) => setState(() => _index = i);
+  void _select(int i) {
+    if (_index == i) return;
+
+    ScaffoldMessenger.of(context).clearSnackBars();
+
+    setState(() => _index = i);
+  }
 
   @override
   Widget build(BuildContext context) {

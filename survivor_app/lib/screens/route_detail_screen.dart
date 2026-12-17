@@ -175,7 +175,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     final origins = sameRoute.map((r) => r.origin).toSet().toList()..sort();
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppTheme.backgroundColor,
       appBar: AppBar(
         title: Text(widget.route.name),
         actions: [

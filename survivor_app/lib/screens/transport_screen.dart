@@ -8,6 +8,7 @@ import '../utils/transport_fare.dart';
 import '../providers/transport_provider.dart';
 import '../providers/transport_state.dart';
 import '../utils/transport_day.dart';
+import '../widgets/transport_announcement_card.dart';
 import 'route_detail_screen.dart';
 
 class TransportScreen extends StatefulWidget {
@@ -51,6 +52,8 @@ class _TransportScreenState extends State<TransportScreen> {
       _transportState.load();
     }
 
+    _transportState.announcements.loadAnnouncements();
+
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() {});
     });
@@ -83,11 +86,14 @@ class _TransportScreenState extends State<TransportScreen> {
   @override
   void dispose() {
     _clockTimer?.cancel();
+
     _busProvider.removeListener(_onBusChanged);
     _shuttleProvider.removeListener(_onShuttleChanged);
+
     if (_ownsTransportState) {
       _transportState.dispose();
     }
+
     super.dispose();
   }
 
@@ -156,13 +162,21 @@ class _TransportScreenState extends State<TransportScreen> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppTheme.backgroundColor,
       appBar: AppBar(
         title: const Text('Transportation'),
         actions: [
           IconButton(
             tooltip: 'Refresh schedules',
-            onPressed: _provider.isLoading ? null : () => _provider.refresh(),
+            onPressed: _provider.isLoading
+                ? null
+                : () {
+                    _provider.refresh();
+
+                    if (transportType == 'Bus') {
+                      _transportState.announcements.refresh();
+                    }
+                  },
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -175,6 +189,7 @@ class _TransportScreenState extends State<TransportScreen> {
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
+
           SegmentedButton<String>(
             segments: const [
               ButtonSegment(value: 'Shuttle', label: Text('Shuttle')),
@@ -187,7 +202,14 @@ class _TransportScreenState extends State<TransportScreen> {
               destination = 'All';
             }),
           ),
+
           const SizedBox(height: 16),
+
+          // KM18 service announcements.
+          if (transportType == 'Bus') ...[
+            TransportAnnouncementCard(provider: _transportState.announcements),
+            const SizedBox(height: 16),
+          ],
 
           if (_provider.isLoading)
             const Padding(
@@ -213,21 +235,27 @@ class _TransportScreenState extends State<TransportScreen> {
             )
           else ...[
             _dropdown('Origin', origin, options, (x) => origin = x),
+
             const SizedBox(height: 10),
+
             _dropdown(
               'Destination',
               destination,
               options,
               (x) => destination = x,
             ),
+
             const SizedBox(height: 10),
+
             _dropdown(
               'Day type',
               dayType,
               TransportDay.options,
               (x) => dayType = x,
             ),
+
             const SizedBox(height: 10),
+
             _dropdown('Departure after', afterTime, const [
               'All',
               '06:00',
@@ -239,19 +267,26 @@ class _TransportScreenState extends State<TransportScreen> {
               '18:00',
               '20:00',
             ], (x) => afterTime = x),
+
             const SizedBox(height: 20),
+
             Text(
               'Available routes (${matches.length})',
               style: Theme.of(context).textTheme.titleLarge,
             ),
+
             const SizedBox(height: 8),
+
             if (matches.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(20),
                 child: Text('No matching departures.'),
               ),
+
             for (final route in matches) _routeCard(context, route),
+
             const SizedBox(height: 12),
+
             Text(
               transportType == 'Shuttle'
                   ? 'Schedules are stored in Firestore and sourced from the official Sabanci '
@@ -316,14 +351,20 @@ class _TransportScreenState extends State<TransportScreen> {
                   ),
                 ],
               ),
+
               const SizedBox(height: 6),
+
               Text('${route.origin} → ${route.destination}'),
+
               const SizedBox(height: 12),
+
               const Text(
                 'Departure times',
                 style: TextStyle(fontWeight: FontWeight.w600),
               ),
+
               const SizedBox(height: 8),
+
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -338,7 +379,9 @@ class _TransportScreenState extends State<TransportScreen> {
                   );
                 }).toList(),
               ),
+
               const SizedBox(height: 10),
+
               if (isToday)
                 Text(
                   next == null
