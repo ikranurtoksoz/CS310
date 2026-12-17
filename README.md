@@ -6,7 +6,7 @@ The application allows students, faculty, and staff to access shuttle schedules,
 
 ## Getting Started 
 
-**Flutter version:** 3.50.0 (stable) · Dart 3.14.0 (requires Dart ^3.13.5)
+**Tested Flutter version:** 3.47.7 (stable) · Dart 3.13.5 (requires Dart ^3.13.5)
 
 ```bash
 git clone https://github.com/ikranurtoksoz/CS310.git
@@ -188,13 +188,14 @@ tabs may delay timer execution.
 | Reminder calculation and identity tests | 20/20 passed |
 | Reminder manual functional checks | 10/10 passed |
 | Chrome timed reminder delivery | Passed |
+| iOS simulator foreground reminder delivery | Passed |
+| Final integrated application manual checks | 10/10 passed |
 | Firestore route favourite persistence | Passed |
 | Conditional favourite announcement card | Passed |
-| Full application test suite | 218 passed, 1 failed |
-| Static analysis | 0 errors, 0 warnings, 37 info |
+| Full application test suite | 222 passed, 0 failed |
+| Static analysis | 0 errors, 0 warnings, 10 info |
 
-The remaining failed test is the previously observed admin submission
-confirmation widget test.
+The previously failing admin submission confirmation widget test now passes.
 
 All 12 authentication unit tests pass, including reminder cleanup invocation on logout. A pre-existing favourite initialization diagnostic remains in the authentication test environment.
 
@@ -212,10 +213,11 @@ Run the following commands from the survivor_app directory:
 
 ### Known Limitations
 
-- Native Android and iOS reminder delivery requires device testing.
+- iOS foreground reminder delivery was verified on the simulator.
+- Android native and iOS background reminder delivery remain unverified.
 - Android build verification is pending SDK 37 installation and
   resolution of the local Gradle environment issue.
-- The iOS transportation background fix requires device verification.
+- The iOS transportation screen background fix was verified on the simulator.
 - Rapid account-switching edge cases require additional validation.
 
 ## Future Improvements
