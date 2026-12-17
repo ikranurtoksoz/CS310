@@ -159,3 +159,26 @@ test('16 - Guest cannot read menus or routes', async () => {
   await assertFails(getDoc(doc(guest(), 'menus/menu1')));
   await assertFails(getDoc(doc(guest(), 'routes/route1')));
 });
+
+const favourite = {
+  id: 'meal:soup',
+  kind: 'meal',
+  title: 'Mercimek · Yemekhane',
+  subtitle: 'Bugün var!',
+  highlight: true,
+  category: 'Çorba'
+};
+
+test('17 - User can write own favourites', async () => {
+  await assertSucceeds(setDoc(
+    doc(user(), 'users/student/favourites/meal:soup'),
+    favourite
+  ));
+});
+
+test('18 - User cannot write another user\'s favourites', async () => {
+  await assertFails(setDoc(
+    doc(user(), 'users/admin/favourites/meal:soup'),
+    favourite
+  ));
+});
