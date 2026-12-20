@@ -65,6 +65,22 @@ class FakeAuthRepository implements AuthRepository {
     await execute();
   }
 
+  final savedPreferences = <String, Object?>{};
+
+  @override
+  Future<void> updatePreferences(
+    String uid, {
+    String? defaultDestination,
+    bool? notifications,
+  }) async {
+    await execute();
+    savedPreferences.addAll({
+      'uid': uid,
+      'defaultDestination': ?defaultDestination,
+      'notifications': ?notifications,
+    });
+  }
+
   @override
   Future<void> resetPassword(String email) async {
     lastEmail = email;

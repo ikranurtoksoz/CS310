@@ -40,6 +40,12 @@ class FakeAuthProvider extends ChangeNotifier implements AuthProvider {
   }
 
   @override
+  String get defaultDestination => 'Kadıköy';
+
+  @override
+  bool get notifications => true;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

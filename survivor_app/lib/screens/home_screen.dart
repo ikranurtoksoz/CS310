@@ -223,10 +223,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _page(BuildContext context, List<Meal> meals) {
     final admin = context.watch<AdminProvider>();
-    final destination = context.select<AuthProvider, String?>(
-      (a) => a.appUser?.defaultDestination,
+    final destination = context.select<AuthProvider, String>(
+      (a) => a.defaultDestination,
     );
-    final fav = _favouriteRoute(destination ?? 'Kadikoy');
+    final fav = _favouriteRoute(destination);
     final km18 = _fromCampus(_km18Key);
 
     final todays = meals

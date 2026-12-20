@@ -15,6 +15,12 @@ class TestAuthProvider extends ChangeNotifier implements AuthProvider {
   bool get isLoggedIn => false;
 
   @override
+  String get defaultDestination => 'Kadıköy';
+
+  @override
+  bool get notifications => true;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

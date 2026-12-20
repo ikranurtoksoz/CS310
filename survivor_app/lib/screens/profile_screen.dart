@@ -27,13 +27,19 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   static const _destinations = ['Kadıköy', 'Sabancı'];
 
-  String _destination = _destinations.first;
-  bool _notifications = true;
-
   void _snack(String msg) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 
+  Future<void> _save({String? destination, bool? notifications}) async {
+    final saved = await context.read<AuthProvider>().updatePreferences(
+      defaultDestination: destination,
+      notifications: notifications,
+    );
+    if (!saved && mounted) _snack('Could not save your setting');
+  }
+
   Future<void> _pickDestination() async {
+    final current = context.read<AuthProvider>().defaultDestination;
     final choice = await showDialog<String>(
       context: context,
       builder: (ctx) => SimpleDialog(
@@ -45,7 +51,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Text(
                 d,
                 style: TextStyle(
-                  fontWeight: d == _destination
+                  fontWeight: d == current
                       ? FontWeight.bold
                       : FontWeight.normal,
                 ),
@@ -54,7 +60,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ],
       ),
     );
-    if (choice != null) setState(() => _destination = choice);
+    if (choice != null && mounted) await _save(destination: choice);
   }
 
   void _confirmClearCache() {
@@ -152,14 +158,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 SettingRow(
                   label: 'Default destination',
-                  value: _destination,
+                  value: auth.defaultDestination,
                   onTap: _pickDestination,
                 ),
                 SettingRow(
                   label: 'Notifications',
-                  value: _notifications ? '[on]' : '[off]',
+                  value: auth.notifications ? '[on]' : '[off]',
                   chevron: false,
-                  onTap: () => setState(() => _notifications = !_notifications),
+                  onTap: () => _save(notifications: !auth.notifications),
                 ),
                 if (isAdmin) ...[
                   SettingRow(
