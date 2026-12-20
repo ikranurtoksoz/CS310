@@ -30,11 +30,26 @@ class _FailingRepository implements TransportRepository {
   Stream<List<TransportRoute>> watchAll() => Stream.error('offline');
 }
 
-Future<void> _pump(WidgetTester tester, TransportRepository bus) async {
+Future<void> _pump(
+  WidgetTester tester,
+  TransportRepository bus, {
+  String destination = 'Kadıköy',
+}) async {
   final transport = TransportState(
     busRepository: bus,
     shuttleRepository: MockTransportRepository(
-      routes: [_route('Kadıköy Shuttle', 'Shuttle', 'Kadıköy')],
+      routes: [
+        _route('Kadıköy Shuttle', 'Shuttle', 'Kadıköy'),
+        TransportRoute(
+          id: 'back',
+          name: 'Kadıköy Shuttle',
+          origin: 'Kadikoy',
+          destination: 'Sabanci University',
+          dayType: TransportDay.fromDate(DateTime.now()),
+          departureTimes: const ['23:58'],
+          transportType: 'Shuttle',
+        ),
+      ],
     ),
     announcementProvider: AnnouncementProvider(),
   )..load();
@@ -44,7 +59,7 @@ Future<void> _pump(WidgetTester tester, TransportRepository bus) async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider<AuthProvider>(
-          create: (_) => FakeAuthProvider(false),
+          create: (_) => FakeAuthProvider(false, destination: destination),
         ),
         ChangeNotifierProvider(
           create: (_) => AdminProvider(LocalAdminRepository()),
@@ -76,6 +91,17 @@ void main() {
 
     expect(find.text('Kadıköy Shuttle → Kadıköy'), findsOneWidget);
     expect(find.textContaining('Next: 23:59'), findsNWidgets(2));
+  });
+
+  testWidgets('choosing Sabancı shows the way to campus', (tester) async {
+    await _pump(
+      tester,
+      MockTransportRepository(routes: const []),
+      destination: 'Sabancı',
+    );
+
+    expect(find.text('Kadıköy Shuttle → Sabanci University'), findsOneWidget);
+    expect(find.text('Kadıköy Shuttle → Kadıköy'), findsNothing);
   });
 
   testWidgets('a failing KM18 API offers a retry', (tester) async {

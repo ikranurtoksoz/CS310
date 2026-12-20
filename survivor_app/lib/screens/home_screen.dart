@@ -91,17 +91,24 @@ class _HomeScreenState extends State<HomeScreen> {
     return null;
   }
 
-  /// First route the user starred in Transport, else the route towards the
-  /// default destination saved in Profile.
+  /// First route the user starred in Transport, else the route for the
+  /// default destination saved in Profile. "Sabancı" means coming to campus,
+  /// so both use the direction towards campus.
   TransportRoute? _favouriteRoute(String destination) {
+    final toCampus = _plain(destination).startsWith('sabanc');
+    bool rightWay(TransportRoute r) =>
+        (toCampus ? r.destination : r.origin) == _campus;
+
     for (final key in FavoriteService.favorites.value) {
-      final r = _fromCampus(key);
-      if (r != null) return r;
-    }
-    for (final r in _todayRoutes) {
-      if (r.origin == _campus && _plain(r.destination) == _plain(destination)) {
-        return r;
+      for (final r in _todayRoutes) {
+        if (r.routeKey == key && rightWay(r)) return r;
       }
+    }
+    // Coming to campus, start from the usual city stop.
+    final wanted = toCampus ? 'kadikoy' : _plain(destination);
+    for (final r in _todayRoutes) {
+      final other = toCampus ? r.origin : r.destination;
+      if (rightWay(r) && _plain(other) == wanted) return r;
     }
     return null;
   }

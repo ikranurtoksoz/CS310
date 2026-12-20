@@ -10,7 +10,9 @@ import 'package:survivor_app/screens/main_shell.dart';
 import 'package:survivor_app/theme/app_theme.dart';
 
 class FakeAuthProvider extends ChangeNotifier implements AuthProvider {
-  FakeAuthProvider(this.admin);
+  FakeAuthProvider(this.admin, {this.destination = 'Kadıköy'});
+
+  final String destination;
 
   final bool admin;
   bool signedOut = false;
@@ -40,7 +42,7 @@ class FakeAuthProvider extends ChangeNotifier implements AuthProvider {
   }
 
   @override
-  String get defaultDestination => 'Kadıköy';
+  String get defaultDestination => destination;
 
   @override
   bool get notifications => true;
