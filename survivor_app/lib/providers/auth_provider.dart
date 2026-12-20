@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/app_user.dart';
 import '../services/auth_repository.dart';
@@ -30,6 +31,15 @@ class AuthProvider extends ChangeNotifier {
   bool _loading = false;
   String? _errorMessage;
   String? _profileError;
+
+  // Profile settings kept on the device, used until the profile arrives.
+  String? _cachedDestination;
+  bool? _cachedNotifications;
+
+  String get defaultDestination =>
+      _appUser?.defaultDestination ?? _cachedDestination ?? 'Kadıköy';
+  bool get notifications =>
+      _appUser?.notifications ?? _cachedNotifications ?? true;
 
   User? get firebaseUser => _firebaseUser;
   AppUser? get appUser => _appUser;
@@ -68,6 +78,8 @@ class AuthProvider extends ChangeNotifier {
     _firebaseUser = user;
     _appUser = null;
     _profileError = null;
+    _cachedDestination = null;
+    _cachedNotifications = null;
 
     if (user == null) {
       _initializing = false;
@@ -77,6 +89,7 @@ class AuthProvider extends ChangeNotifier {
 
     _initializing = true;
     notifyListeners();
+    unawaited(_loadPreferences(user.uid));
 
     _userSubscription = _repository
         .watchUser(user.uid)
@@ -93,6 +106,15 @@ class AuthProvider extends ChangeNotifier {
             }
 
             _appUser = profile;
+            if (profile != null) {
+              unawaited(
+                _cachePreferences(
+                  user.uid,
+                  profile.defaultDestination,
+                  profile.notifications,
+                ),
+              );
+            }
             _profileError = null;
             _initializing = false;
             notifyListeners();
@@ -106,6 +128,67 @@ class AuthProvider extends ChangeNotifier {
             notifyListeners();
           },
         );
+  }
+
+  /// Saves a Profile setting on the device and in the user's account.
+  /// Returns false if the account could not be updated.
+  Future<bool> updatePreferences({
+    String? defaultDestination,
+    bool? notifications,
+  }) async {
+    final uid = _firebaseUser?.uid;
+    if (uid == null) return false;
+
+    await _cachePreferences(uid, defaultDestination, notifications);
+    notifyListeners();
+
+    try {
+      await _repository.updatePreferences(
+        uid,
+        defaultDestination: defaultDestination,
+        notifications: notifications,
+      );
+      return true;
+    } catch (error) {
+      debugPrint('Saving preferences failed: $error');
+      return false;
+    }
+  }
+
+  static String _destinationKey(String uid) => 'profile.$uid.destination';
+  static String _notificationsKey(String uid) => 'profile.$uid.notifications';
+
+  Future<void> _loadPreferences(String uid) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_firebaseUser?.uid != uid) return;
+      _cachedDestination = prefs.getString(_destinationKey(uid));
+      _cachedNotifications = prefs.getBool(_notificationsKey(uid));
+      notifyListeners();
+    } catch (error) {
+      debugPrint('Reading preferences failed: $error');
+    }
+  }
+
+  Future<void> _cachePreferences(
+    String uid,
+    String? destination,
+    bool? notifications,
+  ) async {
+    if (_firebaseUser?.uid != uid) return;
+    _cachedDestination = destination ?? _cachedDestination;
+    _cachedNotifications = notifications ?? _cachedNotifications;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (destination != null) {
+        await prefs.setString(_destinationKey(uid), destination);
+      }
+      if (notifications != null) {
+        await prefs.setBool(_notificationsKey(uid), notifications);
+      }
+    } catch (error) {
+      debugPrint('Saving preferences on the device failed: $error');
+    }
   }
 
   Future<bool> signIn({required String email, required String password}) {

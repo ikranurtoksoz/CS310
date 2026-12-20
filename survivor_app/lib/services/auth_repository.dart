@@ -61,6 +61,18 @@ class AuthRepository {
     });
   }
 
+  /// Saves the Profile settings on the signed-in user's own document.
+  Future<void> updatePreferences(
+    String uid, {
+    String? defaultDestination,
+    bool? notifications,
+  }) async {
+    await _firestore.collection('users').doc(uid).update({
+      'defaultDestination': ?defaultDestination,
+      'notifications': ?notifications,
+    });
+  }
+
   Future<void> resetPassword(String email) async {
     await _auth.sendPasswordResetEmail(email: email.trim());
   }
