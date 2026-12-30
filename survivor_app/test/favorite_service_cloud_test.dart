@@ -59,15 +59,31 @@ void main() {
     await bind(userA);
     await FavoriteService.addFavorite(km18);
 
-    expect(await repository.watchFavorites(userA).first, {km18});
+    expect(
+      await repository
+          .watchFavorites(userA)
+          .firstWhere((routes) => routes.contains(km18))
+          .timeout(const Duration(seconds: 2)),
+      {km18},
+    );
   });
 
   test('removes favorites from Firestore', () async {
     await bind(userA);
     await FavoriteService.addFavorite(km18);
+    await repository
+        .watchFavorites(userA)
+        .firstWhere((routes) => routes.contains(km18))
+        .timeout(const Duration(seconds: 2));
     await FavoriteService.removeFavorite(km18);
 
-    expect(await repository.watchFavorites(userA).first, isEmpty);
+    expect(
+      await repository
+          .watchFavorites(userA)
+          .firstWhere((routes) => routes.isEmpty)
+          .timeout(const Duration(seconds: 2)),
+      isEmpty,
+    );
   });
 
   test('stores favorites under user-specific local key', () async {

@@ -26,6 +26,8 @@ class AnnouncementProvider extends ChangeNotifier {
 
   bool get hasLoaded => _hasLoaded;
 
+  bool get isFromCache => _service.announcementsFromCache;
+
   String? get error => _error;
 
   bool get hasError => _error != null;

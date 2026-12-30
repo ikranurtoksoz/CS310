@@ -65,7 +65,11 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            saved ? 'Added to favorites' : 'Removed from favorites',
+            FavoriteService.hasPendingSync
+                ? (saved
+                      ? 'Favorite saved locally. Sync pending.'
+                      : 'Favorite removed locally. Sync pending.')
+                : (saved ? 'Added to favorites' : 'Removed from favorites'),
           ),
         ),
       );

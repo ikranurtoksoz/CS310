@@ -43,12 +43,22 @@ class TransportAnnouncementCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 8),
+                if (provider.isFromCache &&
+                    !provider.isLoading &&
+                    !provider.hasError)
+                  const Text(
+                    'Showing saved announcements. Data may be outdated.',
+                  ),
                 if (provider.isLoading)
                   const LinearProgressIndicator()
                 else if (provider.hasError)
                   Text(provider.error!)
                 else if (!provider.hasLoaded)
                   const Text('Check for service announcements.')
+                else if (provider.isEmpty && provider.isFromCache)
+                  const Text(
+                    'No announcements in saved data. Live status unavailable.',
+                  )
                 else if (provider.isEmpty)
                   const Text('No active announcements reported.')
                 else
