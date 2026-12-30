@@ -20,7 +20,12 @@ class TransportState {
         onlineChanges ?? ConnectivityService.instance.onlineChanges;
 
     _ownedBusRepository = busRepository == null
-        ? IettTransportRepository(fareService: Km18FareService())
+        ? IettTransportRepository(
+            fareService: Km18FareService(),
+            fallbackRepository: FirestoreTransportRepository(
+              transportType: 'Bus',
+            ),
+          )
         : null;
 
     bus = TransportProvider(repository: busRepository ?? _ownedBusRepository!);
