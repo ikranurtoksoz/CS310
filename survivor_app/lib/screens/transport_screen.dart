@@ -184,6 +184,24 @@ class _TransportScreenState extends State<TransportScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          ValueListenableBuilder<bool>(
+            valueListenable: _transportState.online,
+            builder: (context, online, _) {
+              final cached =
+                  transportType == 'Bus' && _transportState.scheduleFromCache;
+
+              if (online && !cached) return const SizedBox.shrink();
+
+              return Card(
+                color: Color(0xFFFFF3CD),
+                child: ListTile(
+                  leading: Icon(Icons.cloud_off),
+                  title: Text(online ? 'Cached schedule' : 'Offline'),
+                  subtitle: Text('Saved transport data may be outdated.'),
+                ),
+              );
+            },
+          ),
           const Text(
             'Transport timetable',
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),

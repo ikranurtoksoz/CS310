@@ -32,6 +32,8 @@ class IettTransportRepository implements TransportRepository {
   final bool _ownsService;
   final Km18FareService? fareService;
 
+  bool get isFromCache => _apiService.scheduleFromCache;
+
   @override
   Stream<List<TransportRoute>> watchAll() async* {
     final records = await _apiService.fetchKm18Schedule();
