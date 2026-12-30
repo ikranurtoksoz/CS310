@@ -73,6 +73,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
           listenable: Listenable.merge([
             store,
             FavoriteService.favorites,
+            FavoriteService.syncError,
             _transportState.bus,
             _transportState.shuttle,
           ]),
@@ -112,6 +113,13 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
                 _SectionHeader('Routes', routes.length),
+                if (FavoriteService.syncError.value != null)
+                  Text(
+                    FavoriteService.syncError.value!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
                 if (loading && routeKeys.isNotEmpty)
                   const LinearProgressIndicator(),
                 if (hasError && routeKeys.isNotEmpty)
